@@ -1,6 +1,6 @@
 import cors from "cors";
 import express from "express";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import multer from "multer";
@@ -384,8 +384,13 @@ app.get("/api/reservations", async (req, res) => {
   try {
     await releaseExpiredHolds();
     const [rows] = await pool.query(
-      `SELECT r.*, o.id AS order_id, o.pickup_qr_token, o.status AS order_status, o.total_amount
-       FROM reservations r LEFT JOIN orders o ON o.reservation_id = r.id
+      `SELECT r.*, o.id AS order_id, o.pickup_qr_token, o.status AS order_status, o.total_amount,
+              f.name AS food_name, f.image_url AS food_image_url, f.current_price AS unit_price,
+              s.name AS shop_name, s.address AS shop_address
+       FROM reservations r
+       LEFT JOIN orders o ON o.reservation_id = r.id
+       LEFT JOIN food_items f ON f.id = r.food_item_id
+       LEFT JOIN shops s ON s.id = f.shop_id
        WHERE r.buyer_id = ? ORDER BY r.created_at DESC`, [req.query.buyerId],
     );
     res.json({ items: rows });
@@ -1163,6 +1168,233 @@ app.post("/api/foods/:id/waitlist", async (req, res) => {
     res.status(201).json({ success: true, waitlistId, position });
   } catch {
     res.status(500).json({ error: "Unable to join waitlist." });
+  }
+});
+
+function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  const derived = scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password: string, stored: string): boolean {
+  const [salt, keyHex] = stored.split(":");
+  if (!salt || !keyHex) return false;
+  const derived = scryptSync(password, salt, 64);
+  const keyBuf = Buffer.from(keyHex, "hex");
+  if (derived.length !== keyBuf.length) return false;
+  return timingSafeEqual(derived, keyBuf);
+}
+
+// =====================================
+// AUTHENTICATION (SIGN UP, LOGIN, FORGOT/RESET PASSWORD)
+// =====================================
+app.post("/api/auth/signup", async (req, res) => {
+  const { email, password, full_name, phone, role = "buyer" } = req.body ?? {};
+  const cleanEmail = String(email ?? "").trim().toLowerCase();
+  const cleanName = String(full_name ?? "").trim();
+  if (!cleanEmail || !cleanEmail.includes("@") || !password || String(password).length < 6 || !cleanName) {
+    res.status(400).json({ error: "Full name, valid email, and password (min 6 characters) are required." });
+    return;
+  }
+  const safeRole = ["buyer", "seller"].includes(role) ? role : "buyer";
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [existing] = await connection.query("SELECT user_id FROM user_auth WHERE email = ? LIMIT 1", [cleanEmail]);
+    if ((existing as any[]).length > 0) {
+      await connection.rollback();
+      res.status(409).json({ error: "An account with this email already exists." });
+      return;
+    }
+    const id = randomUUID();
+    await connection.query(
+      `INSERT INTO users (id, full_name, email, phone, role, is_incognito, dietary_preferences, allergies)
+       VALUES (?, ?, ?, ?, ?, FALSE, '[]', '[]')`,
+      [id, cleanName, cleanEmail, phone ? String(phone).trim() : null, safeRole],
+    );
+    await connection.query(
+      `INSERT INTO user_auth (user_id, email, password_hash) VALUES (?, ?, ?)`,
+      [id, cleanEmail, hashPassword(String(password))],
+    );
+    await connection.commit();
+    res.status(201).json({
+      user: {
+        id,
+        full_name: cleanName,
+        email: cleanEmail,
+        phone: phone ? String(phone).trim() : null,
+        role: safeRole,
+        is_incognito: false,
+        dietary_preferences: [],
+        allergies: [],
+      },
+      token: randomBytes(24).toString("hex"),
+    });
+  } catch (error) {
+    await connection.rollback();
+    res.status(500).json({ error: "Unable to create account." });
+  } finally {
+    connection.release();
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  const { email, password } = req.body ?? {};
+  const cleanEmail = String(email ?? "").trim().toLowerCase();
+  if (!cleanEmail || !password) {
+    res.status(400).json({ error: "Email and password are required." });
+    return;
+  }
+  try {
+    const [rows] = await pool.query(
+      `SELECT u.id, u.full_name, u.email, u.phone, u.role, u.is_incognito, u.dietary_preferences, u.allergies, a.password_hash
+       FROM user_auth a
+       INNER JOIN users u ON u.id = a.user_id
+       WHERE a.email = ? LIMIT 1`,
+      [cleanEmail],
+    );
+    const row = (rows as any[])[0];
+    if (!row || !verifyPassword(String(password), row.password_hash)) {
+      res.status(401).json({ error: "Invalid email or password." });
+      return;
+    }
+    res.json({
+      user: {
+        id: row.id,
+        full_name: row.full_name,
+        email: row.email,
+        phone: row.phone,
+        role: row.role,
+        is_incognito: Boolean(row.is_incognito),
+        dietary_preferences: typeof row.dietary_preferences === "string" ? JSON.parse(row.dietary_preferences) : (row.dietary_preferences ?? []),
+        allergies: typeof row.allergies === "string" ? JSON.parse(row.allergies) : (row.allergies ?? []),
+      },
+      token: randomBytes(24).toString("hex"),
+    });
+  } catch {
+    res.status(500).json({ error: "Unable to sign in." });
+  }
+});
+
+app.post("/api/auth/forgot-password", async (req, res) => {
+  const cleanEmail = String(req.body?.email ?? "").trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes("@")) {
+    res.status(400).json({ error: "A valid email address is required." });
+    return;
+  }
+  try {
+    const [rows] = await pool.query("SELECT user_id FROM user_auth WHERE email = ? LIMIT 1", [cleanEmail]);
+    const user = (rows as any[])[0];
+    if (!user) {
+      res.json({ success: true, message: "If the email exists, a reset code has been generated." });
+      return;
+    }
+    const token = String(Math.floor(100000 + Math.random() * 900000));
+    await pool.query(
+      `INSERT INTO password_reset_tokens (id, user_id, token, expires_at, used)
+       VALUES (?, ?, ?, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 15 MINUTE), FALSE)`,
+      [randomUUID(), user.user_id, token],
+    );
+    res.json({ success: true, resetCode: token, message: "Password reset code generated (valid for 15 minutes)." });
+  } catch {
+    res.status(500).json({ error: "Unable to process password reset request." });
+  }
+});
+
+app.post("/api/auth/reset-password", async (req, res) => {
+  const { email, token, newPassword } = req.body ?? {};
+  const cleanEmail = String(email ?? "").trim().toLowerCase();
+  if (!cleanEmail || !token || !newPassword || String(newPassword).length < 6) {
+    res.status(400).json({ error: "Email, reset code, and new password (min 6 characters) are required." });
+    return;
+  }
+  try {
+    const [rows] = await pool.query(
+      `SELECT t.id, t.user_id FROM password_reset_tokens t
+       INNER JOIN user_auth a ON a.user_id = t.user_id
+       WHERE a.email = ? AND t.token = ? AND t.used = FALSE AND t.expires_at > CURRENT_TIMESTAMP
+       ORDER BY t.created_at DESC LIMIT 1`,
+      [cleanEmail, String(token).trim()],
+    );
+    const record = (rows as any[])[0];
+    if (!record) {
+      res.status(400).json({ error: "Invalid or expired reset code." });
+      return;
+    }
+    await pool.query("UPDATE user_auth SET password_hash = ? WHERE user_id = ?", [hashPassword(String(newPassword)), record.user_id]);
+    await pool.query("UPDATE password_reset_tokens SET used = TRUE WHERE id = ?", [record.id]);
+    res.json({ success: true, message: "Password updated successfully." });
+  } catch {
+    res.status(500).json({ error: "Unable to reset password." });
+  }
+});
+
+// =====================================
+// FULL CRUD: FOODS, SHOPS, ORDERS
+// =====================================
+app.delete("/api/foods/:id", async (req, res) => {
+  try {
+    const [result] = await pool.query("DELETE FROM food_items WHERE id = ?", [req.params.id]);
+    if ((result as any).affectedRows === 0) {
+      res.status(404).json({ error: "Food item not found." });
+      return;
+    }
+    res.json({ success: true, id: req.params.id });
+  } catch {
+    res.status(500).json({ error: "Unable to delete food item." });
+  }
+});
+
+app.put("/api/shops/:id", async (req, res) => {
+  const { name, description, address, latitude, longitude } = req.body ?? {};
+  if (!name || !address) {
+    res.status(400).json({ error: "Shop name and address are required." });
+    return;
+  }
+  try {
+    const [result] = await pool.query(
+      "UPDATE shops SET name = ?, description = ?, address = ?, latitude = COALESCE(?, latitude), longitude = COALESCE(?, longitude) WHERE id = ?",
+      [String(name).trim(), description ?? null, String(address).trim(), latitude ?? null, longitude ?? null, req.params.id],
+    );
+    if ((result as any).affectedRows === 0) {
+      res.status(404).json({ error: "Shop not found." });
+      return;
+    }
+    res.json({ success: true, id: req.params.id });
+  } catch {
+    res.status(500).json({ error: "Unable to update shop." });
+  }
+});
+
+app.delete("/api/shops/:id", async (req, res) => {
+  try {
+    const [result] = await pool.query("DELETE FROM shops WHERE id = ?", [req.params.id]);
+    if ((result as any).affectedRows === 0) {
+      res.status(404).json({ error: "Shop not found." });
+      return;
+    }
+    res.json({ success: true, id: req.params.id });
+  } catch {
+    res.status(500).json({ error: "Unable to delete shop." });
+  }
+});
+
+app.patch("/api/orders/:id/status", async (req, res) => {
+  const { status } = req.body ?? {};
+  if (!["awaiting_pickup", "ready", "completed", "cancelled", "overdue"].includes(status)) {
+    res.status(400).json({ error: "Invalid order status." });
+    return;
+  }
+  try {
+    const [result] = await pool.query("UPDATE orders SET status = ? WHERE id = ?", [status, req.params.id]);
+    if ((result as any).affectedRows === 0) {
+      res.status(404).json({ error: "Order not found." });
+      return;
+    }
+    res.json({ success: true, id: req.params.id, status });
+  } catch {
+    res.status(500).json({ error: "Unable to update order status." });
   }
 });
 

@@ -19,125 +19,167 @@ type Props = {
   nextLabel?: string;
 };
 
-export default function DepositReceiptScreen({ food, reservation, deposit, onBack, onNavigate, nextRoute = "pickupTimeSlot", nextLabel = "Chọn khung giờ lấy món (Screen 47)" }: Props) {
+export default function DepositReceiptScreen({
+  food,
+  reservation,
+  deposit,
+  onBack,
+  onNavigate,
+  nextRoute = "pickupTimeSlot",
+  nextLabel = "Choose Pickup Time Slot",
+}: Props) {
+  const amount = Number(deposit?.amount ?? reservation?.depositAmount ?? 10000);
+
   return (
     <View style={s.container}>
       <View style={s.header}>
-        <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+        <Pressable onPress={onBack} style={s.circleBtn} hitSlop={8} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={20} color={colors.ink} />
         </Pressable>
-        <Text style={s.headerTitle}>Deposit received</Text>
-        <View style={{ width: 24 }} />
+        <Text style={s.headerTitle}>Deposit Received</Text>
+        <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView contentContainerStyle={s.content}>
-        <View style={s.badgeBox}><Text style={s.badge}>US - D2 - 46</Text></View>
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+        <View style={s.successCard}>
+          <View style={s.iconWrap}>
+            <Ionicons name="checkmark-circle" size={56} color={colors.primary} />
+          </View>
+          <Text style={s.receiptTitle}>Deposit Received</Text>
+          <Text style={s.receiptAmount}>{amount.toLocaleString("vi-VN")}đ</Text>
+          <Text style={s.receiptSub}>Your meal spot is locked and confirmed.</Text>
+        </View>
 
         <View style={s.card}>
-          <View style={s.iconWrap}>
-            <Ionicons name="checkmark-circle" size={54} color={colors.primary} />
+          <Text style={s.cardTitle}>Receipt Details</Text>
+          <View style={s.row}>
+            <Text style={s.key}>Meal</Text>
+            <Text style={s.val}>{food?.name ?? "Meal"}</Text>
           </View>
-          <Text style={s.receiptTitle}>Deposit received: ${(Number(deposit?.amount ?? reservation?.depositAmount ?? 10000) / 28000).toFixed(2)}</Text>
-          <Text style={s.receiptSub}>Your order is held</Text>
-
-          <View style={s.divider} />
-
-          <View style={s.table}>
-            <View style={s.row}>
-              <Text style={s.key}>Transaction ID</Text>
-              <Text style={s.val}>{deposit?.transactionId ?? "—"}</Text>
-            </View>
-            <View style={s.row}>
-              <Text style={s.key}>Paid at</Text>
-              <Text style={s.val}>{deposit?.paidAt ?? "Vừa xong"}</Text>
-            </View>
-            <View style={s.row}>
-              <Text style={s.key}>Held until</Text>
-              <Text style={s.valHighlight}>{reservation?.holdExpiresAt ? new Date(reservation.holdExpiresAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "—"}</Text>
-            </View>
-            <View style={s.row}>
-              <Text style={s.key}>Deposit status</Text>
-              <Text style={s.valSafe}>Held</Text>
-            </View>
-            <View style={s.row}>
-              <Text style={s.key}>Refund</Text>
-              <Text style={s.val}>On pickup</Text>
-            </View>
+          <View style={s.row}>
+            <Text style={s.key}>Transaction ID</Text>
+            <Text style={s.val}>{deposit?.transactionId ?? "—"}</Text>
           </View>
-
-          <View style={s.noteBox}>
-            <Ionicons name="lock-closed-outline" size={20} color={colors.primary} />
-            <Text style={s.noteText}>
-              Your deposit is held securely and refunded when you pick up your order.
+          <View style={s.row}>
+            <Text style={s.key}>Paid at</Text>
+            <Text style={s.val}>{deposit?.paidAt ?? "Just now"}</Text>
+          </View>
+          <View style={s.row}>
+            <Text style={s.key}>Held until</Text>
+            <Text style={s.valHighlight}>
+              {reservation?.holdExpiresAt
+                ? new Date(reservation.holdExpiresAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    hour12: false,
+                  })
+                : "—"}
             </Text>
           </View>
-
-          <Pressable style={s.nextBtn} onPress={() => onNavigate(nextRoute)}>
-            <Text style={s.nextBtnText}>{nextLabel}</Text>
-            <Ionicons name="arrow-forward" size={18} color={colors.white} />
-          </Pressable>
+          <View style={s.row}>
+            <Text style={s.key}>Status</Text>
+            <View style={s.statusPill}>
+              <Text style={s.statusPillText}>Held</Text>
+            </View>
+          </View>
         </View>
       </ScrollView>
+
+      <View style={s.bottomActions}>
+        <Pressable style={s.primaryBtn} onPress={() => onNavigate(nextRoute)}>
+          <Text style={s.primaryBtnText}>{nextLabel}</Text>
+          <Ionicons name="arrow-forward" size={18} color={colors.white} />
+        </Pressable>
+        <Pressable style={s.secondaryBtn} onPress={() => onNavigate("reservationTime")}>
+          <Text style={s.secondaryBtnText}>View Countdown Timer</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
-    height: 52,
+    height: 60,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
   },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: fontSizes.subtitle, fontWeight: "700", color: colors.ink },
-  content: { padding: 16, gap: 14 },
-  badgeBox: { alignItems: "flex-start" },
-  badge: {
-    fontSize: fontSizes.caption,
-    fontWeight: "800",
-    color: colors.primary,
-    backgroundColor: colors.pale,
+  circleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerTitle: {
+    fontSize: fontSizes.bodyLarge,
+    fontWeight: "700",
+    color: colors.ink,
+    flex: 1,
+    textAlign: "center",
+    marginHorizontal: 8,
+  },
+  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 24, gap: 16 },
+  successCard: {
+    backgroundColor: "#eaf3eb",
+    borderRadius: 22,
+    padding: 24,
+    alignItems: "center",
+    gap: 6,
+  },
+  iconWrap: { marginBottom: 4 },
+  receiptTitle: { fontSize: 16, fontWeight: "700", color: colors.ink },
+  receiptAmount: { fontSize: 30, fontWeight: "800", color: colors.primary },
+  receiptSub: { fontSize: 13, color: colors.muted, textAlign: "center" },
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 16,
+    gap: 12,
+  },
+  cardTitle: { fontSize: 15, fontWeight: "700", color: colors.ink, marginBottom: 2 },
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
+  key: { fontSize: 13.5, color: colors.muted },
+  val: { fontSize: 13.5, fontWeight: "600", color: colors.ink, flexShrink: 1, textAlign: "right" },
+  valHighlight: { fontSize: 14, fontWeight: "700", color: colors.primary },
+  statusPill: {
+    backgroundColor: "#eaf3eb",
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 12,
   },
-  card: { backgroundColor: colors.white, borderRadius: 16, padding: 20, borderWidth: 1, borderColor: colors.line, alignItems: "center" },
-  iconWrap: { marginBottom: 10 },
-  receiptTitle: { fontSize: fontSizes.titleSmall, fontWeight: "800", color: colors.ink, textAlign: "center" },
-  receiptSub: { fontSize: fontSizes.bodyMedium, color: colors.muted, textAlign: "center", marginTop: 4 },
-  divider: { width: "100%", height: 1, backgroundColor: colors.line, marginVertical: 16 },
-  table: { width: "100%", gap: 12 },
-  row: { flexDirection: "row", justifyContent: "space-between" },
-  key: { fontSize: fontSizes.bodyMedium, color: colors.muted },
-  val: { fontSize: fontSizes.bodyMedium, fontWeight: "600", color: colors.ink },
-  valHighlight: { fontSize: fontSizes.bodyMedium, fontWeight: "800", color: colors.orange },
-  valSafe: { fontSize: fontSizes.bodyMedium, fontWeight: "700", color: colors.primary },
-  noteBox: {
-    flexDirection: "row",
-    backgroundColor: colors.pale,
-    borderRadius: 10,
-    padding: 12,
-    gap: 8,
-    marginVertical: 20,
-    alignItems: "flex-start",
+  statusPillText: { fontSize: 12, fontWeight: "700", color: colors.primary },
+  bottomActions: {
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 20,
+    gap: 10,
+    backgroundColor: colors.white,
   },
-  noteText: { fontSize: fontSizes.caption, color: colors.ink, lineHeight: 18, flex: 1 },
-  nextBtn: {
-    width: "100%",
+  primaryBtn: {
+    height: 50,
+    borderRadius: 25,
     backgroundColor: colors.primary,
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 14,
-    borderRadius: 12,
+    justifyContent: "center",
     gap: 8,
   },
-  nextBtnText: { color: colors.white, fontWeight: "700", fontSize: fontSizes.body },
+  primaryBtnText: { color: colors.white, fontSize: 15, fontWeight: "700" },
+  secondaryBtn: {
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#eaf3eb",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryBtnText: { color: colors.ink, fontSize: 15, fontWeight: "700" },
 });
-

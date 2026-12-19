@@ -26,14 +26,13 @@ export default function OrderDetailsSlotScreen({ food, reservation, deposit, pic
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Chi tiết đơn đặt</Text>
         <View style={{ width: 24 }} />
       </View>
 
       <ScrollView contentContainerStyle={s.content}>
-        <View style={s.badgeBox}><Text style={s.badge}>US - D3 - 49</Text></View>
 
         <View style={s.orderTop}>
           <View>
@@ -80,11 +79,11 @@ export default function OrderDetailsSlotScreen({ food, reservation, deposit, pic
         <View style={s.flowCard}>
           <Text style={s.flowTitle}>Các bước tiếp theo của Module 4:</Text>
           {[
-            { title: "Đồng hồ giữ chỗ (Screen 42)", route: "reservationTime" },
-            { title: "Trạng thái đơn đang chờ (Screen 43)", route: "yourOrderWaiting" },
-            { title: "Hàng đợi Waitlist (Screen 51)", route: "waitlistQueue" },
-            { title: "Cảnh báo đơn quá hạn (Screen 52)", route: "overdueOrder" },
-            { title: "Hủy & Giải phóng suất (Screen 53)", route: "cancelRelease" },
+            { title: "Đồng hồ giữ chỗ", route: "reservationTime" },
+            { title: "Trạng thái đơn đang chờ", route: "yourOrderWaiting" },
+            { title: "Hàng đợi Waitlist", route: "waitlistQueue" },
+            { title: "Cảnh báo đơn quá hạn", route: "overdueOrder" },
+            { title: "Hủy & Giải phóng suất", route: "cancelRelease" },
           ].map((item, idx) => (
             <Pressable key={idx} style={s.flowRow} onPress={() => onNavigate(item.route)}>
               <Text style={s.flowText}>{item.title}</Text>
@@ -96,7 +95,7 @@ export default function OrderDetailsSlotScreen({ food, reservation, deposit, pic
 
       <View style={s.bottom}>
         <Pressable style={s.actionBtn} onPress={() => onNavigate("reservationTime")}>
-          <Text style={s.actionBtnText}>Mở đồng hồ giữ chỗ (Screen 42)</Text>
+          <Text style={s.actionBtnText}>Mở đồng hồ giữ chỗ</Text>
           <Ionicons name="time-outline" size={18} color={colors.white} />
         </Pressable>
       </View>
@@ -105,7 +104,7 @@ export default function OrderDetailsSlotScreen({ food, reservation, deposit, pic
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",

@@ -39,13 +39,13 @@ export default function EditProfileScreen({
     initialData?.fullName ?? "Nguyen Capybaras"
   );
   const [phone, setPhone] = useState(
-    initialData?.phone ?? "(+84) 0123456789"
+    initialData?.phone ?? ""
   );
   const [email, setEmail] = useState(
     initialData?.email ?? "quynh23@email.com"
   );
   const [address, setAddress] = useState(
-    initialData?.address ?? "Tổ 1, Phường Ngũ Hành Sơn, Đà Nẵng"
+    initialData?.address ?? ""
   );
   const [avatarUrl, setAvatarUrl] = useState(
     initialData?.avatarUrl ?? DEFAULT_AVATAR

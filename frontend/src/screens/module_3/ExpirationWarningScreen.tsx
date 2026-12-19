@@ -21,7 +21,7 @@ export default function ExpirationWarningScreen({ food, onBack, onNavigate }: Pr
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Cảnh báo thời gian sử dụng</Text>
         <View style={{ width: 24 }} />
@@ -29,7 +29,6 @@ export default function ExpirationWarningScreen({ food, onBack, onNavigate }: Pr
 
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.card}>
-          <Text style={s.badge}>US - C1 - 36</Text>
           <Text style={s.title}>Quy định kiểm soát hạn dùng</Text>
           <Text style={s.sub}>Bảo vệ sức khỏe và hệ tiêu hóa của người sử dụng</Text>
 
@@ -64,7 +63,7 @@ export default function ExpirationWarningScreen({ food, onBack, onNavigate }: Pr
           </View>
 
           <Pressable style={s.nextBtn} onPress={() => onNavigate("sellerCommitment")}>
-            <Text style={s.nextBtnText}>Xem cam kết của người bán (Screen 38)</Text>
+            <Text style={s.nextBtnText}>Xem cam kết của người bán</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </Pressable>
         </View>
@@ -74,7 +73,7 @@ export default function ExpirationWarningScreen({ food, onBack, onNavigate }: Pr
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",

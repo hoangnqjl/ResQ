@@ -20,7 +20,7 @@ export default function RefrigerationRequirementScreen({ food, onBack, onNavigat
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Yêu cầu tủ lạnh/tủ đông</Text>
         <View style={{ width: 24 }} />
@@ -28,7 +28,6 @@ export default function RefrigerationRequirementScreen({ food, onBack, onNavigat
 
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.card}>
-          <Text style={s.badge}>US - C1 - 35</Text>
           <Text style={s.title}>Mức nhiệt độ tiêu chuẩn</Text>
           <Text style={s.sub}>Điều kiện bảo quản cho {food?.name ?? "món ăn này"}</Text>
 
@@ -64,7 +63,7 @@ export default function RefrigerationRequirementScreen({ food, onBack, onNavigat
           </View>
 
           <Pressable style={s.nextBtn} onPress={() => onNavigate("foodOriginInfo")}>
-            <Text style={s.nextBtnText}>Xem nguồn gốc món ăn (Screen 37)</Text>
+            <Text style={s.nextBtnText}>Xem nguồn gốc món ăn</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </Pressable>
         </View>
@@ -74,7 +73,7 @@ export default function RefrigerationRequirementScreen({ food, onBack, onNavigat
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",

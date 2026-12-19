@@ -8,7 +8,6 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fontSizes } from "../../theme";
-import { FallbackPhoto } from "../../components/FallbackPhoto";
 import type { FoodSafetyDetail } from "../../services/foodSafetyReservationApi";
 import { formatSafetyDate, secondsUntil } from "./foodSafetyFormat";
 
@@ -38,119 +37,150 @@ export default function FoodSafetyCountdownScreen({ food, onBack, onNavigate }: 
   return (
     <View style={s.container}>
       <View style={s.header}>
-        <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+        <Pressable onPress={onBack} style={s.circleBtn} hitSlop={8} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={20} color={colors.ink} />
         </Pressable>
-        <Text style={s.headerTitle}>Countdown an toàn thực phẩm</Text>
-        <View style={{ width: 24 }} />
+        <Text style={s.headerTitle}>Food Safety Countdown</Text>
+        <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView contentContainerStyle={s.content}>
-        <View style={s.card}>
-          <Text style={s.badge}>US - C1 - 30</Text>
-          <Text style={s.sub}>Thời gian sử dụng an toàn còn lại</Text>
-
-          <View style={s.timerCircle}>
-            <Ionicons name="shield-checkmark" size={32} color={colors.primary} style={{ marginBottom: 4 }} />
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+        <View style={s.heroCard}>
+          <Text style={s.heroLabel}>Safe consumption window remaining</Text>
+          <View style={s.timerBadge}>
+            <Ionicons name="shield-checkmark" size={28} color={colors.primary} />
             <Text style={s.timer}>{timeStr}</Text>
-            <Text style={s.timerUnit}>Giờ : Phút : Giây</Text>
+            <Text style={s.timerUnit}>hrs : min : sec</Text>
           </View>
+        </View>
 
-          <View style={s.dateBox}>
-            <View style={s.dateRow}>
-              <Text style={s.dateKey}>Hạn an toàn tối đa:</Text>
-              <Text style={s.dateVal}>{formatSafetyDate(food?.recommended_expiry)}</Text>
-            </View>
-            <View style={s.dateRow}>
-              <Text style={s.dateKey}>Trạng thái:</Text>
-            <Text style={secondsLeft > 0 ? s.statusSafe : s.dateVal}>{secondsLeft > 0 ? "Trong thời hạn an toàn" : "Đã hết hạn khuyến nghị"}</Text>
+        <View style={s.card}>
+          <View style={s.row}>
+            <Text style={s.key}>Best before</Text>
+            <Text style={s.val}>{formatSafetyDate(food?.recommended_expiry)}</Text>
+          </View>
+          <View style={s.row}>
+            <Text style={s.key}>Safety status</Text>
+            <View style={[s.statusPill, secondsLeft <= 0 && s.statusPillExpired]}>
+              <Text style={[s.statusText, secondsLeft <= 0 && s.statusTextExpired]}>
+                {secondsLeft > 0 ? "Safe to consume" : "Past recommended time"}
+              </Text>
             </View>
           </View>
+        </View>
 
-          <Text style={s.notice}>
-            Vui lòng nhận và sử dụng trước khi đồng hồ đếm ngược kết thúc để đảm bảo độ tươi ngon và an toàn nhất.
+        <View style={s.noteBox}>
+          <Ionicons name="information-circle-outline" size={18} color={colors.primary} style={{ marginTop: 1 }} />
+          <Text style={s.noteText}>
+            Please pick up and enjoy this meal before the countdown ends to guarantee peak freshness and food safety.
           </Text>
-
-          <Pressable style={s.detailBtn} onPress={() => onNavigate("expirationInfo")}>
-            <Text style={s.detailBtnText}>Xem chi tiết hạn sử dụng (Screen 32)</Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.white} />
-          </Pressable>
         </View>
       </ScrollView>
+
+      <View style={s.bottomActions}>
+        <Pressable style={s.primaryBtn} onPress={() => onNavigate("expirationInfo")}>
+          <Text style={s.primaryBtnText}>View Expiration Details</Text>
+          <Ionicons name="arrow-forward" size={18} color={colors.white} />
+        </Pressable>
+        <Pressable style={s.secondaryBtn} onPress={() => onNavigate("actualProductLabel")}>
+          <Text style={s.secondaryBtnText}>View Actual Product Label</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
-    height: 52,
+    height: 60,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
   },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: fontSizes.subtitle, fontWeight: "700", color: colors.ink },
-  content: { padding: 16 },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: 16,
-    padding: 20,
+  circleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.line,
     alignItems: "center",
+    justifyContent: "center",
   },
-  badge: {
-    fontSize: fontSizes.caption,
-    fontWeight: "800",
-    color: colors.primary,
-    backgroundColor: colors.pale,
+  headerTitle: {
+    fontSize: fontSizes.bodyLarge,
+    fontWeight: "700",
+    color: colors.ink,
+    flex: 1,
+    textAlign: "center",
+    marginHorizontal: 8,
+  },
+  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 24, gap: 16 },
+  heroCard: {
+    backgroundColor: "#eaf3eb",
+    borderRadius: 22,
+    padding: 24,
+    alignItems: "center",
+    gap: 12,
+  },
+  heroLabel: { fontSize: 13.5, fontWeight: "600", color: colors.ink },
+  timerBadge: { alignItems: "center", gap: 4 },
+  timer: { fontSize: 40, fontWeight: "800", color: colors.primary, letterSpacing: 1.5 },
+  timerUnit: { fontSize: 12, color: colors.muted },
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 16,
+    gap: 12,
+  },
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
+  key: { fontSize: 13.5, color: colors.muted },
+  val: { fontSize: 13.5, fontWeight: "700", color: colors.ink },
+  statusPill: {
+    backgroundColor: "#eaf3eb",
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 6,
-    marginBottom: 8,
+    borderRadius: 12,
   },
-  sub: { fontSize: fontSizes.bodyMedium, color: colors.muted, textAlign: "center" },
-  timerCircle: {
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: colors.pale,
-    borderWidth: 3,
-    borderColor: colors.primary,
-    justifyContent: "center",
-    alignItems: "center",
-    marginVertical: 24,
-  },
-  timer: { fontSize: 34, fontWeight: "900", color: colors.primary, letterSpacing: 2 },
-  timerUnit: { fontSize: fontSizes.micro, color: colors.muted, marginTop: 4 },
-  dateBox: {
-    width: "100%",
-    backgroundColor: colors.pale2,
-    borderRadius: 10,
+  statusPillExpired: { backgroundColor: "#fdecec" },
+  statusText: { fontSize: 12, fontWeight: "700", color: colors.primary },
+  statusTextExpired: { color: colors.danger },
+  noteBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    backgroundColor: "#eaf3eb",
+    borderRadius: 16,
     padding: 14,
-    gap: 8,
-    marginBottom: 16,
   },
-  dateRow: { flexDirection: "row", justifyContent: "space-between" },
-  dateKey: { fontSize: fontSizes.bodyMedium, color: colors.muted },
-  dateVal: { fontSize: fontSizes.bodyMedium, fontWeight: "700", color: colors.ink },
-  statusSafe: { fontSize: fontSizes.bodyMedium, fontWeight: "700", color: colors.primary },
-  notice: { fontSize: fontSizes.caption, color: "#4b5563", textAlign: "center", lineHeight: 20, marginBottom: 24 },
-  detailBtn: {
-    width: "100%",
+  noteText: { flex: 1, fontSize: 12.5, color: colors.ink, lineHeight: 18 },
+  bottomActions: {
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 20,
+    gap: 10,
+    backgroundColor: colors.white,
+  },
+  primaryBtn: {
+    height: 50,
+    borderRadius: 25,
     backgroundColor: colors.primary,
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 14,
-    borderRadius: 12,
+    justifyContent: "center",
     gap: 8,
   },
-  detailBtnText: { color: colors.white, fontWeight: "700", fontSize: fontSizes.body },
+  primaryBtnText: { color: colors.white, fontSize: 15, fontWeight: "700" },
+  secondaryBtn: {
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#eaf3eb",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryBtnText: { color: colors.ink, fontSize: 15, fontWeight: "700" },
 });
-

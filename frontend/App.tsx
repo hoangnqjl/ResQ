@@ -25,6 +25,8 @@ import { foodPhoto } from "./src/data/designPhotos";
 import { imageUrl } from "./src/services/communityApi";
 import { API_URL, requestJson } from "./src/api";
 import { colors, fontSizes } from "./src/theme";
+import { ScreenTransition } from "./src/components/ScreenTransition";
+import { BlurSurface } from "./src/components/BlurSurface";
 
 // Screens
 // Module 1 (US-A1 -> A4)
@@ -46,6 +48,12 @@ import {
   ShopSetupScreen,
   WelcomeScreen,
 } from "./src/screens/module_1/OnboardingScreens";
+import {
+  ForgotPasswordScreen,
+  LoginScreen,
+  SignUpScreen,
+  type AuthUser,
+} from "./src/screens/module_1/AuthScreens";
 
 // Module 2 (US-B1 -> B5)
 import HomeScreen, { type Food } from "./src/screens/module_2/HomeScreen";
@@ -130,6 +138,9 @@ export type Profile = {
 
 export type Page =
   | "welcome"
+  | "login"
+  | "signup"
+  | "forgotPassword"
   | "buyerGuide"
   | "foodPreferences"
   | "sellerGuide"
@@ -210,7 +221,7 @@ const blankProfile = (id: string): Profile => ({
   id,
   full_name: "Nguyen Capybaras",
   email: "quynh23@email.com",
-  phone: "(+84) 0123456789",
+  phone: "",
   address: "Tổ 1, Phường Ngũ Hành Sơn, Đà Nẵng",
   role: "buyer",
   is_incognito: false,
@@ -570,13 +581,15 @@ function ClientApp() {
 
         {/* Global Banner Notification */}
         {!!banner && (
-          <View style={s.globalBanner}>
+          <BlurSurface tint="green" intensity={18} style={s.globalBanner}>
             <Text style={s.globalBannerText}>{banner}</Text>
             <Pressable onPress={() => setBanner("")} hitSlop={8}>
               <Ionicons name="close" size={18} color={colors.primary} />
             </Pressable>
-          </View>
+          </BlurSurface>
         )}
+
+        <ScreenTransition key={page}>
 
         
         {/* ===================================== */}
@@ -590,6 +603,55 @@ function ClientApp() {
               } else {
                 navigateTo("sellerGuide");
               }
+            }}
+            onLogin={() => navigateTo("login")}
+            onSignUp={() => navigateTo("signup")}
+          />
+        )}
+
+        {page === "login" && (
+          <LoginScreen
+            onBack={() => goBack()}
+            onGoSignUp={() => navigateTo("signup")}
+            onGoForgot={() => navigateTo("forgotPassword")}
+            onSuccess={async (user: AuthUser, token: string) => {
+              await AsyncStorage.setItem("resq.user-id", user.id);
+              await AsyncStorage.setItem("resq.auth-token", token);
+              await AsyncStorage.setItem("resq.onboarding-complete", "true");
+              setUserId(user.id);
+              setProfile({ ...user, phone: user.phone ?? undefined });
+              setHistory([]);
+              setActiveTab("Home");
+              setPage(user.role === "seller" ? "sellerDashboard" : "home");
+              setBanner(`Welcome back, ${user.full_name}!`);
+            }}
+          />
+        )}
+
+        {page === "signup" && (
+          <SignUpScreen
+            onBack={() => goBack()}
+            onGoLogin={() => navigateTo("login")}
+            onSuccess={async (user: AuthUser, token: string) => {
+              await AsyncStorage.setItem("resq.user-id", user.id);
+              await AsyncStorage.setItem("resq.auth-token", token);
+              await AsyncStorage.setItem("resq.onboarding-complete", "true");
+              setUserId(user.id);
+              setProfile({ ...user, phone: user.phone ?? undefined });
+              setHistory([]);
+              setActiveTab("Home");
+              setPage(user.role === "seller" ? "shopSetup" : "foodPreferences");
+              setBanner(`Account created! Welcome, ${user.full_name}.`);
+            }}
+          />
+        )}
+
+        {page === "forgotPassword" && (
+          <ForgotPasswordScreen
+            onBack={() => goBack()}
+            onDone={() => {
+              setHistory([]);
+              setPage("login");
             }}
           />
         )}
@@ -634,6 +696,7 @@ function ClientApp() {
         {page === "buyerProfile" && (
           <BuyerProfileScreen
             userName={profile.full_name}
+            phone={profile.phone}
             isIncognito={profile.is_incognito}
             onBack={() => goBack()}
             onOpenMenu={() => setDrawerOpen(true)}
@@ -644,7 +707,7 @@ function ClientApp() {
               else if (act === "privacy") navigateTo("privacy");
             }}
             onEditProfile={() => navigateTo("editProfile")}
-            activeTab={activeTab}
+            activeTab="Profile"
             onTabChange={(tab) => handleNavigate(tab.toLowerCase())}
           />
         )}
@@ -1090,6 +1153,8 @@ function ClientApp() {
         {/* APP DRAWER (SIDEBAR)                  */}
         {/* ===================================== */}
 
+        </ScreenTransition>
+
         <AppDrawer
           visible={drawerOpen}
           name={profile.full_name}
@@ -1386,9 +1451,24 @@ function OrdersView({
                   </View>
                 </View>
 
-                <Text style={s.orderItemText}>
-                  {row.quantity} portion(s) reserved
-                </Text>
+                <View style={{ flexDirection: "row", gap: 12, alignItems: "center", marginTop: 4 }}>
+                  <FallbackPhoto
+                    uri={imageUrl(row.food_image_url)}
+                    fallback={foodPhoto(row.food_name || "chicken")}
+                    style={{ width: 62, height: 62, borderRadius: 12 }}
+                  />
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={{ fontSize: 15, fontWeight: "700", color: colors.ink }} numberOfLines={1}>
+                      {row.food_name || "ResQ Meal"} × {row.quantity}
+                    </Text>
+                    <Text style={{ fontSize: 12.5, color: colors.muted }} numberOfLines={1}>
+                      {row.shop_name || "Partner Store"}
+                    </Text>
+                    <Text style={{ fontSize: 14, fontWeight: "800", color: colors.primary }}>
+                      {Number(row.total_amount ?? Number(row.unit_price || 0) * Number(row.quantity || 1)).toLocaleString("vi-VN")}đ
+                    </Text>
+                  </View>
+                </View>
 
                 {isHeld && (
                   <View style={s.pickupQrBox}>

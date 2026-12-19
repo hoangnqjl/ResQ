@@ -20,7 +20,7 @@ export default function StorageInstructionsScreen({ food, onBack, onNavigate }: 
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Hướng dẫn bảo quản</Text>
         <View style={{ width: 24 }} />
@@ -28,7 +28,6 @@ export default function StorageInstructionsScreen({ food, onBack, onNavigate }: 
 
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.card}>
-          <Text style={s.badge}>US - C1 - 33</Text>
           <Text style={s.title}>Quy định lưu trữ thực phẩm</Text>
           <Text style={s.sub}>Vui lòng xem thông tin bên dưới hoặc trên bao bì món ăn</Text>
 
@@ -69,7 +68,7 @@ export default function StorageInstructionsScreen({ food, onBack, onNavigate }: 
           </View>
 
           <Pressable style={s.nextBtn} onPress={() => onNavigate("refrigerationRequirement")}>
-            <Text style={s.nextBtnText}>Xem yêu cầu tủ lạnh/tủ đông (Screen 35)</Text>
+            <Text style={s.nextBtnText}>Xem yêu cầu tủ lạnh/tủ đông</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </Pressable>
         </View>
@@ -79,7 +78,7 @@ export default function StorageInstructionsScreen({ food, onBack, onNavigate }: 
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",

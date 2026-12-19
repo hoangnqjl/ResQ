@@ -27,7 +27,7 @@ export default function ActualProductLabelScreen({ food, onBack, onNavigate }: P
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Actual Product Label</Text>
         <View style={{ width: 24 }} />
@@ -35,7 +35,6 @@ export default function ActualProductLabelScreen({ food, onBack, onNavigate }: P
 
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.card}>
-          <Text style={s.badge}>US - C1 - 31</Text>
           <Text style={s.title}>Store Product Label Photo</Text>
           <Text style={s.sub}>Verify manufacturing and expiration dates on package label</Text>
 
@@ -80,7 +79,7 @@ export default function ActualProductLabelScreen({ food, onBack, onNavigate }: P
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",

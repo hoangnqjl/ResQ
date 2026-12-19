@@ -39,7 +39,7 @@ export default function PrivacySettingsScreen({ userId, incognitoEnabled, onBack
     </View>
     <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
       <View style={s.card}>
-        <Pressable style={s.incognitoRow} onPress={onOpenIncognito}>
+        <Pressable style={[s.incognitoRow, s.divider]} onPress={onOpenIncognito}>
           <Ionicons name="radio-button-on-outline" size={14} color="#4f5d54" />
           <Text style={s.rowLabel}>Incognito Mode</Text>
           <Text style={s.modeValue}>{incognitoEnabled ? "On" : "Off"}</Text>
@@ -66,10 +66,10 @@ function PrivacyToggle({ icon, label, value, onValueChange, last }: { icon: keyo
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.white },
-  header: { height: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 18 },
-  headerButton: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
-  title: { color: colors.ink, fontSize: fontSizes.subtitle, fontWeight: "600" },
-  content: { paddingHorizontal: 20, paddingTop: 63, paddingBottom: 24 },
+  header: { height: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
+  headerButton: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
+  title: { color: colors.ink, fontSize: fontSizes.bodyLarge, fontWeight: "800" },
+  content: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 24 },
   card: { borderWidth: 1, borderColor: colors.line, borderRadius: 18, overflow: "hidden", backgroundColor: colors.white },
   incognitoRow: { minHeight: 50, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", gap: 12 },
   toggleRow: { minHeight: 50, paddingLeft: 16, paddingRight: 12, flexDirection: "row", alignItems: "center", gap: 12 },

@@ -433,7 +433,7 @@ const styles = StyleSheet.create({
   alertTitle: { color: communityColors.ink, fontSize: fontSizes.caption },
   alertDescription: { color: communityColors.muted, fontSize: fontSizes.mini },
   writeReviewCard: { borderWidth: 1, borderColor: communityColors.line, borderRadius: 20, padding: 14, marginTop: 16, gap: 8 },
-  verifiedLabel: { color: communityColors.green, fontSize: 9, fontWeight: "800", letterSpacing: 0.6 },
+  verifiedLabel: { color: communityColors.green, fontSize: 12, fontWeight: "800", letterSpacing: 0.6 },
   reviewPromptRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   reviewPrompt: { color: communityColors.ink, fontSize: fontSizes.bodySmall, fontWeight: "700" },
   orderId: { color: communityColors.muted, fontSize: fontSizes.mini },

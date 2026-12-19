@@ -20,59 +20,66 @@ export default function OverdueOrderScreen({ food, reservation, onBack, onNaviga
   return (
     <View style={s.container}>
       <View style={s.header}>
-        <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+        <Pressable onPress={onBack} style={s.circleBtn} hitSlop={8} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={20} color={colors.ink} />
         </Pressable>
-        <Text style={s.headerTitle}>Đơn hàng quá hạn</Text>
-        <View style={{ width: 24 }} />
+        <Text style={s.headerTitle}>Overdue Order</Text>
+        <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView contentContainerStyle={s.content}>
-        <View style={s.badgeBox}><Text style={s.badge}>US - D4 - 52</Text></View>
-
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         <View style={s.overdueCard}>
-          <View style={s.iconWrap}>
-            <Ionicons name="alert-circle" size={48} color={colors.danger} />
-          </View>
-          <Text style={s.overdueTitle}>HẾT THỜI GIAN GIỮ CHỖ (HOLD EXPIRED)</Text>
-          <Text style={s.overdueTime}>Hết hạn lúc {reservation ? new Date(reservation.holdExpiresAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "—"}</Text>
+          <Ionicons name="alert-circle" size={50} color={colors.danger} />
+          <Text style={s.overdueTitle}>Hold Time Expired</Text>
+          <Text style={s.overdueTime}>
+            Expired at{" "}
+            {reservation
+              ? new Date(reservation.holdExpiresAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                })
+              : "—"}
+          </Text>
         </View>
 
         <View style={s.card}>
-          <Text style={s.cardTitle}>Thông tin suất ăn bị quá hạn</Text>
+          <Text style={s.cardTitle}>Expired Order Details</Text>
           <View style={s.row}>
-            <Text style={s.key}>Món ăn:</Text>
-            <Text style={s.val}>{food?.name ?? "Meal"} × {reservation?.quantity ?? 1}</Text>
+            <Text style={s.key}>Meal</Text>
+            <Text style={s.val}>
+              {food?.name ?? "Meal"} × {reservation?.quantity ?? 1}
+            </Text>
           </View>
           <View style={s.row}>
-            <Text style={s.key}>Cửa hàng:</Text>
-            <Text style={s.val}>{food?.shop_name ?? "ResQ Demo Kitchen"} · {(reservation?.totalAmount ?? 0).toLocaleString("vi-VN")}đ</Text>
+            <Text style={s.key}>Store</Text>
+            <Text style={s.val}>{food?.shop_name ?? "Store"}</Text>
           </View>
           <View style={s.row}>
-            <Text style={s.key}>Mã đơn hàng:</Text>
+            <Text style={s.key}>Order ID</Text>
             <Text style={s.val}>#{reservation?.orderId.slice(0, 8) ?? "—"}</Text>
           </View>
           <View style={s.row}>
-            <Text style={s.key}>Mã lấy hàng:</Text>
+            <Text style={s.key}>Pickup Code</Text>
             <Text style={s.val}>{reservation?.pickupCode ?? "—"}</Text>
           </View>
         </View>
 
         <View style={s.noticeBox}>
-          <Ionicons name="information-circle-outline" size={22} color={colors.danger} />
+          <Ionicons name="information-circle-outline" size={18} color={colors.danger} style={{ marginTop: 1 }} />
           <Text style={s.noticeText}>
-            Theo quy định, tiền cọc 10.000đ sẽ chuyển vào quỹ chống lãng phí của quán. Suất ăn hiện đã sẵn sàng để chuyển nhượng cho người tiếp theo trong Waitlist.
+            Because pickup was not completed within the hold window, this portion can be released to the next buyer on the waitlist.
           </Text>
         </View>
       </ScrollView>
 
-      <View style={s.bottom}>
-        <Pressable style={s.dismissBtn} onPress={() => onNavigate("sellerDashboard")}>
-          <Text style={s.dismissText}>Dismiss</Text>
-        </Pressable>
-        <Pressable style={s.releaseBtn} onPress={() => onNavigate("cancelRelease")}>
-          <Text style={s.releaseBtnText}>Review & release</Text>
+      <View style={s.bottomActions}>
+        <Pressable style={s.dangerBtn} onPress={() => onNavigate("cancelRelease")}>
+          <Text style={s.dangerBtnText}>Cancel & Release Portion</Text>
           <Ionicons name="arrow-forward" size={18} color={colors.white} />
+        </Pressable>
+        <Pressable style={s.secondaryBtn} onPress={onBack}>
+          <Text style={s.secondaryBtnText}>Back to Order</Text>
         </Pressable>
       </View>
     </View>
@@ -80,78 +87,86 @@ export default function OverdueOrderScreen({ food, reservation, onBack, onNaviga
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
-    height: 52,
+    height: 60,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
   },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: fontSizes.subtitle, fontWeight: "700", color: colors.ink },
-  content: { padding: 16, gap: 14 },
-  badgeBox: { alignItems: "flex-start" },
-  badge: {
-    fontSize: fontSizes.caption,
-    fontWeight: "800",
-    color: colors.primary,
-    backgroundColor: colors.pale,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  overdueCard: {
-    backgroundColor: "#fef2f2",
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: "#fecaca",
-    padding: 20,
+  circleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.line,
     alignItems: "center",
+    justifyContent: "center",
   },
-  iconWrap: { marginBottom: 8 },
-  overdueTitle: { fontSize: fontSizes.bodyLarge, fontWeight: "900", color: colors.danger, textAlign: "center" },
-  overdueTime: { fontSize: fontSizes.caption, color: "#991b1b", marginTop: 4, fontWeight: "600" },
-  card: { backgroundColor: colors.white, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.line, gap: 10 },
-  cardTitle: { fontSize: fontSizes.body, fontWeight: "700", color: colors.ink, marginBottom: 4 },
-  row: { flexDirection: "row", justifyContent: "space-between" },
-  key: { fontSize: fontSizes.bodyMedium, color: colors.muted },
-  val: { fontSize: fontSizes.bodyMedium, fontWeight: "700", color: colors.ink },
+  headerTitle: {
+    fontSize: fontSizes.bodyLarge,
+    fontWeight: "700",
+    color: colors.ink,
+    flex: 1,
+    textAlign: "center",
+    marginHorizontal: 8,
+  },
+  content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 24, gap: 16 },
+  overdueCard: {
+    backgroundColor: "#fdecec",
+    borderRadius: 22,
+    padding: 24,
+    alignItems: "center",
+    gap: 6,
+  },
+  overdueTitle: { fontSize: 17, fontWeight: "800", color: colors.danger, marginTop: 4 },
+  overdueTime: { fontSize: 13, color: colors.ink },
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 16,
+    gap: 12,
+  },
+  cardTitle: { fontSize: 15, fontWeight: "700", color: colors.ink, marginBottom: 2 },
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
+  key: { fontSize: 13.5, color: colors.muted },
+  val: { fontSize: 13.5, fontWeight: "600", color: colors.ink, flexShrink: 1, textAlign: "right" },
   noticeBox: {
     flexDirection: "row",
-    backgroundColor: "#fff1f2",
-    padding: 14,
-    borderRadius: 12,
-    gap: 10,
     alignItems: "flex-start",
+    gap: 10,
+    backgroundColor: "#fdecec",
+    borderRadius: 16,
+    padding: 14,
   },
-  noticeText: { fontSize: fontSizes.caption, color: "#881337", flex: 1, lineHeight: 18 },
-  bottom: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
+  noticeText: { flex: 1, fontSize: 12.5, color: colors.ink, lineHeight: 18 },
+  bottomActions: {
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 20,
+    gap: 10,
     backgroundColor: colors.white,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
   },
-  releaseBtn: {
-    flex: 1,
+  dangerBtn: {
+    height: 50,
+    borderRadius: 25,
     backgroundColor: colors.danger,
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 14,
-    borderRadius: 12,
+    justifyContent: "center",
     gap: 8,
   },
-  releaseBtnText: { color: colors.white, fontWeight: "700", fontSize: fontSizes.body },
-  dismissBtn:{flex:1,minHeight:48,borderRadius:24,borderWidth:1,borderColor:colors.line,alignItems:"center",justifyContent:"center"},
-  dismissText:{color:colors.ink,fontSize:fontSizes.body,fontWeight:"700"},
+  dangerBtnText: { color: colors.white, fontSize: 15, fontWeight: "700" },
+  secondaryBtn: {
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#eaf3eb",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryBtnText: { color: colors.ink, fontSize: 15, fontWeight: "700" },
 });
-

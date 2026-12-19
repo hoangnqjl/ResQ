@@ -90,10 +90,29 @@ export default function SellerStudioScreen({ userId, onBack }: Props) {
     } catch (error) { Alert.alert("Unable to update listing", error instanceof Error ? error.message : "Please try again."); }
   };
 
+  const deleteListing = (food: CommunityFood) => {
+    Alert.alert("Delete listing", `Remove "${food.name}" permanently from your store?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            const response = await fetch(`${API_URL}/api/foods/${encodeURIComponent(food.id)}`, { method: "DELETE" });
+            if (!response.ok) throw new Error("Unable to delete listing.");
+            await load();
+          } catch (error) {
+            Alert.alert("Delete failed", error instanceof Error ? error.message : "Please try again.");
+          }
+        },
+      },
+    ]);
+  };
+
   return <View style={s.root}>
     <CommunityHeader title="Seller Studio" onBack={onBack} onMore={() => Alert.alert("Seller Studio", "Quick post · Dynamic pricing · Emergency giveaway")} />
     <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-      <View style={s.intro}><Text style={s.eyebrow}>MODULE 6 · SELLER TOOLS</Text><Text style={s.title}>Rescue today’s surplus</Text><Text style={s.muted}>Create a pickup post in seconds and make every extra meal count.</Text></View>
+      <View style={s.intro}><Text style={s.eyebrow}>SELLER TOOLS</Text><Text style={s.title}>Rescue today’s surplus</Text><Text style={s.muted}>Create a pickup post in seconds and make every extra meal count.</Text></View>
       <View style={s.card}>
         <Text style={s.cardTitle}>Create a quick post</Text>
         <Text style={s.label}>Store</Text>
@@ -125,6 +144,9 @@ export default function SellerStudioScreen({ userId, onBack }: Props) {
         {loading ? <ActivityIndicator color={c.green} /> : activeItems.slice(0, 8).map((item) => <View key={item.id} style={s.listing}>
           <View style={s.flex}><Text style={s.listingName}>{item.name}</Text><Text style={s.muted}>{item.quantity_available} portions · {Number(item.current_price).toLocaleString("vi-VN")}₫</Text></View>
           {Number(item.current_price) > 0 ? <Pressable onPress={() => void applyEmergencyGift(item)} style={s.giftButton}><Text style={s.giftText}>Gift 0₫</Text></Pressable> : <Text style={s.tag}>FREE</Text>}
+          <Pressable onPress={() => deleteListing(item)} hitSlop={8} style={{ padding: 6 }} accessibilityLabel="Delete listing">
+            <Ionicons name="trash-outline" size={18} color="#c53030" />
+          </Pressable>
         </View>)}
         {!loading && !activeItems.length && <Text style={s.muted}>No active listings for this store yet.</Text>}
       </View>
@@ -132,4 +154,4 @@ export default function SellerStudioScreen({ userId, onBack }: Props) {
   </View>;
 }
 
-const s = StyleSheet.create({ root: { flex: 1, backgroundColor: c.white }, content: { padding: 18, paddingBottom: 36, gap: 14 }, intro: { gap: 6, marginBottom: 3 }, eyebrow: { color: c.green, fontSize: 10, fontWeight: "800", letterSpacing: 1 }, title: { color: c.ink, fontSize: 23, fontWeight: "800" }, muted: { color: c.muted, fontSize: 12, lineHeight: 18 }, card: { borderWidth: 1, borderColor: c.line, borderRadius: 18, backgroundColor: c.white, padding: 16, gap: 11 }, cardTitle: { color: c.ink, fontSize: 15, fontWeight: "800" }, label: { color: c.ink, fontSize: 11, fontWeight: "700", marginTop: 2 }, pills: { flexDirection: "row", flexWrap: "wrap", gap: 7 }, pill: { borderWidth: 1, borderColor: c.line, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 7 }, pillActive: { borderColor: c.green, backgroundColor: c.pale }, pillText: { color: c.ink, fontSize: 11 }, pillTextActive: { color: c.green, fontWeight: "700" }, input: { borderWidth: 1, borderColor: c.line, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: c.ink, backgroundColor: "#fbfcfa" }, row: { flexDirection: "row", gap: 10, alignItems: "flex-end" }, rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, flex: { flex: 1 }, toggle: { flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 11, paddingHorizontal: 8, borderWidth: 1, borderColor: c.line, borderRadius: 12 }, toggleOn: { backgroundColor: c.pale }, notice: { flexDirection: "row", alignItems: "center", gap: 8, padding: 11, backgroundColor: "#f4f8f3", borderRadius: 12 }, primaryButton: { height: 46, backgroundColor: c.green, borderRadius: 23, alignItems: "center", justifyContent: "center", marginTop: 2 }, primaryText: { color: c.white, fontSize: 13, fontWeight: "700" }, disabled: { opacity: 0.45 }, tier: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 9, borderBottomWidth: 1, borderColor: c.line }, tierDiscount: { color: c.green, fontSize: 12, fontWeight: "700" }, caption: { color: c.muted, fontSize: 10 }, tag: { color: c.green, backgroundColor: c.pale, fontSize: 10, fontWeight: "800", paddingHorizontal: 9, paddingVertical: 5, borderRadius: 10, overflow: "hidden" }, listing: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7, borderBottomWidth: 1, borderColor: c.line }, listingName: { color: c.ink, fontSize: 13, fontWeight: "700" }, giftButton: { borderWidth: 1, borderColor: c.green, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14 }, giftText: { color: c.green, fontSize: 11, fontWeight: "700" }, outlineAction: { height: 42, borderRadius: 21, borderColor: c.green, borderWidth: 1, alignItems: "center", justifyContent: "center" }, outlineActionText: { color: c.green, fontSize: 12, fontWeight: "700" }, cutoffChoices: { flexDirection: "row", gap: 6 }, cutoffChoice: { borderWidth: 1, borderColor: c.line, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }, cutoffChoiceActive: { borderColor: c.green, backgroundColor: c.pale } });
+const s = StyleSheet.create({ root: { flex: 1, backgroundColor: c.white }, content: { padding: 18, paddingBottom: 36, gap: 14 }, intro: { gap: 6, marginBottom: 3 }, eyebrow: { color: c.green, fontSize: 12, fontWeight: "800", letterSpacing: 1 }, title: { color: c.ink, fontSize: 23, fontWeight: "800" }, muted: { color: c.muted, fontSize: 12, lineHeight: 18 }, card: { borderWidth: 1, borderColor: c.line, borderRadius: 18, backgroundColor: c.white, padding: 16, gap: 11 }, cardTitle: { color: c.ink, fontSize: 15, fontWeight: "800" }, label: { color: c.ink, fontSize: 12, fontWeight: "700", marginTop: 2 }, pills: { flexDirection: "row", flexWrap: "wrap", gap: 7 }, pill: { borderWidth: 1, borderColor: c.line, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 7 }, pillActive: { borderColor: c.green, backgroundColor: c.pale }, pillText: { color: c.ink, fontSize: 12 }, pillTextActive: { color: c.green, fontWeight: "700" }, input: { borderWidth: 1, borderColor: c.line, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: c.ink, backgroundColor: "#fbfcfa" }, row: { flexDirection: "row", gap: 10, alignItems: "flex-end" }, rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, flex: { flex: 1 }, toggle: { flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 11, paddingHorizontal: 8, borderWidth: 1, borderColor: c.line, borderRadius: 12 }, toggleOn: { backgroundColor: c.pale }, notice: { flexDirection: "row", alignItems: "center", gap: 8, padding: 11, backgroundColor: "#f4f8f3", borderRadius: 12 }, primaryButton: { height: 46, backgroundColor: c.green, borderRadius: 23, alignItems: "center", justifyContent: "center", marginTop: 2 }, primaryText: { color: c.white, fontSize: 13, fontWeight: "700" }, disabled: { opacity: 0.45 }, tier: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 9, borderBottomWidth: 1, borderColor: c.line }, tierDiscount: { color: c.green, fontSize: 12, fontWeight: "700" }, caption: { color: c.muted, fontSize: 12 }, tag: { color: c.green, backgroundColor: c.pale, fontSize: 12, fontWeight: "800", paddingHorizontal: 9, paddingVertical: 5, borderRadius: 10, overflow: "hidden" }, listing: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7, borderBottomWidth: 1, borderColor: c.line }, listingName: { color: c.ink, fontSize: 13, fontWeight: "700" }, giftButton: { borderWidth: 1, borderColor: c.green, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14 }, giftText: { color: c.green, fontSize: 12, fontWeight: "700" }, outlineAction: { height: 42, borderRadius: 21, borderColor: c.green, borderWidth: 1, alignItems: "center", justifyContent: "center" }, outlineActionText: { color: c.green, fontSize: 12, fontWeight: "700" }, cutoffChoices: { flexDirection: "row", gap: 6 }, cutoffChoice: { borderWidth: 1, borderColor: c.line, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }, cutoffChoiceActive: { borderColor: c.green, backgroundColor: c.pale } });

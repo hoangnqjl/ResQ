@@ -33,7 +33,6 @@ export default function ConfirmDepositScreen({ food, reservation, onBack, onNavi
       </View>
 
       <ScrollView contentContainerStyle={s.content}>
-        <View style={s.badgeBox}><Text style={s.badge}>US - D2 - 44</Text></View>
 
         <View style={s.card}>
           <Text style={s.itemTitle}>{food?.name ?? "Combo Sushi & Rice"} × {reservation?.quantity ?? 1}</Text>
@@ -95,7 +94,7 @@ export default function ConfirmDepositScreen({ food, reservation, onBack, onNavi
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 56,
     flexDirection: "row",

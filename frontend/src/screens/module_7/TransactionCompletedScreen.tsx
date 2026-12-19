@@ -15,7 +15,7 @@ export default function TransactionCompletedScreen({ food, onBack, onViewOrders 
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.success}><View style={s.check}><Ionicons name="checkmark" size={34} color="#fff"/></View><Text style={s.heading}>Order Completed!</Text><Text style={s.code}>Order Code: #ORD-84920 • Time: Today, 20:45</Text></View>
         <View style={s.card}>
-          <Text style={s.section}>Delivery to</Text><Text style={s.name}>Truong Viet Bac</Text><Text style={s.muted}>Tổ 1, Phường Ngũ Hành Sơn, Đà Nẵng</Text><Text style={s.muted}>(+84) 0123456789</Text>
+          <Text style={s.section}>Pickup Location</Text><Text style={s.name}>{food.shop_name || "Store Pickup"}</Text><Text style={s.muted}>{food.address || "Pickup address"}</Text>
         </View>
         <View style={s.card}>
           <View style={s.shop}><Ionicons name="storefront-outline" size={20} color="#176b46"/><Text style={s.name}>{food.shop_name || "The Corner Kitchen"}</Text></View>

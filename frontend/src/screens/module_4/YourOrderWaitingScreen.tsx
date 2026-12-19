@@ -28,7 +28,6 @@ export default function YourOrderWaitingScreen({ food, reservation, onBack, onNa
       </View>
 
       <ScrollView contentContainerStyle={s.content}>
-        <View style={s.badgeBox}><Text style={s.badge}>US - D1 - 43</Text></View>
 
         {/* Stepper Status (Reserved -> On the way -> Picked up) */}
         <View style={s.stepperCard}>
@@ -87,7 +86,7 @@ export default function YourOrderWaitingScreen({ food, reservation, onBack, onNa
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 56,
     flexDirection: "row",

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { API_URL } from "../../api";
-import { MOCK_SHOPS, MOCK_FOODS } from "../../data/offlineMockData";
 
 type Props = { userId: string; onBack: () => void; onPostSurplus: () => void; onScanQr: () => void; onMenuManager: () => void; onShiftReport: () => void; onOpenSettings: () => void };
 type Shop = { id: string; name: string };
@@ -11,51 +10,29 @@ type Order = { order_id?: string; id?: string; shop_id: string; food_name?: stri
 
 const money = (value: number | string) => `${Number(value || 0).toLocaleString("vi-VN")}₫`;
 
-const FALLBACK_SHOPS: Shop[] = [
-  { id: "33333333-3333-4333-8333-333333333336", name: "The Corner Kitchen" },
-  { id: "33333333-3333-4333-8333-333333333333", name: "ResQ Central Kitchen" },
-];
-
-const FALLBACK_FOODS: Food[] = [
-  { id: "f-1", name: "Grilled Chicken Rice", shop_id: "33333333-3333-4333-8333-333333333336", current_price: 35000, original_price: 70000, quantity_available: 4 },
-  { id: "f-2", name: "Baguette Combo", shop_id: "33333333-3333-4333-8333-333333333336", current_price: 25000, original_price: 35000, quantity_available: 2 },
-];
-
-const FALLBACK_ORDERS: Order[] = [
-  { order_id: "ORD-84920", id: "ORD-84920", shop_id: "33333333-3333-4333-8333-333333333336", food_name: "Chicken Rice", order_status: "reserved", total_amount: 35000, quantity: 1 },
-  { order_id: "ORD-84920B", id: "ORD-84920B", shop_id: "33333333-3333-4333-8333-333333333336", food_name: "Baguette Combo", order_status: "reserved", total_amount: 25000, quantity: 1 },
-  { order_id: "ORD-84921", id: "ORD-84921", shop_id: "33333333-3333-4333-8333-333333333336", food_name: "Chicken Rice", order_status: "cancelled", total_amount: 35000, quantity: 1 },
-  { order_id: "ORD-84922", id: "ORD-84922", shop_id: "33333333-3333-4333-8333-333333333336", food_name: "Baguette Combo", order_status: "cancelled", total_amount: 25000, quantity: 1 },
-];
-
 export default function SellerDashboardScreen({ userId, onBack, onPostSurplus, onScanQr, onMenuManager, onShiftReport, onOpenSettings }: Props) {
-  const [shops, setShops] = useState<Shop[]>(FALLBACK_SHOPS);
-  const [shopId, setShopId] = useState("33333333-3333-4333-8333-333333333336");
-  const [foods, setFoods] = useState<Food[]>(FALLBACK_FOODS);
-  const [orders, setOrders] = useState<Order[]>(FALLBACK_ORDERS);
-  const [loading, setLoading] = useState(false);
+  const [shops, setShops] = useState<Shop[]>([]);
+  const [shopId, setShopId] = useState("");
+  const [foods, setFoods] = useState<Food[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [shiftName, setShiftName] = useState("Evening shift");
 
   useEffect(() => {
     let active = true;
     void Promise.all([
-      fetch(`${API_URL}/api/shops?ownerId=${encodeURIComponent(userId)}`).then((r) => r.json()).catch(() => ({})),
-      fetch(`${API_URL}/api/foods`).then((r) => r.json()).catch(() => ({})),
-      fetch(`${API_URL}/api/seller/${encodeURIComponent(userId)}/orders`).then((r) => r.json()).catch(() => ({})),
+      fetch(`${API_URL}/api/shops?ownerId=${encodeURIComponent(userId)}`).then((r) => r.json()),
+      fetch(`${API_URL}/api/foods`).then((r) => r.json()),
+      fetch(`${API_URL}/api/seller/${encodeURIComponent(userId)}/orders`).then((r) => r.json()),
     ]).then(([shopResult, foodResult, orderResult]) => {
       if (!active) return;
-      if (shopResult?.items && shopResult.items.length > 0) {
-        setShops(shopResult.items);
-        setShopId(shopResult.items[0].id);
-      }
-      if (foodResult?.items && foodResult.items.length > 0) {
-        setFoods(foodResult.items);
-      }
-      if (orderResult?.items && orderResult.items.length > 0) {
-        setOrders(orderResult.items);
-      }
-    }).catch(() => {});
+      const shopRows = shopResult?.items ?? [];
+      setShops(shopRows);
+      setShopId(shopRows[0]?.id ?? "");
+      setFoods(foodResult?.items ?? []);
+      setOrders(orderResult?.items ?? []);
+    }).catch(() => {}).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [userId]);
 
@@ -291,7 +268,7 @@ const s = StyleSheet.create({
   metricBottom: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginTop: 4 },
   metricValue: { color: c.orange, fontSize: 20, fontWeight: "800" },
   orange: { color: c.orange },
-  hint: { color: "#8b958d", fontSize: 11, fontWeight: "600" },
+  hint: { color: "#8b958d", fontSize: 12, fontWeight: "600" },
   section: { gap: 10, marginTop: 4 },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   sectionTitle: { color: c.ink, fontSize: 16, fontWeight: "800" },

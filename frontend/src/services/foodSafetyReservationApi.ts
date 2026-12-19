@@ -1,11 +1,5 @@
 import { requestJson } from "../api";
 import type { CommunityFood } from "./communityApi";
-import {
-  getMockSafetyDetail,
-  getMockReservationResult,
-  getMockDepositResult,
-  getMockWaitlistStatus,
-} from "../data/offlineMockData";
 
 export interface FoodSafetyDetail extends CommunityFood {
   manufacturing_date: string;
@@ -62,12 +56,7 @@ export interface WaitlistStatus {
 
 // Module 3: Food Safety & Details API
 export async function getFoodSafetyDetail(foodId: string): Promise<FoodSafetyDetail> {
-  try {
-    return await requestJson<FoodSafetyDetail>(`/api/foods/${encodeURIComponent(foodId)}`);
-  } catch {
-    // Fallback Mock Data adhering to Figma M3 specifications
-    return getMockSafetyDetail(foodId);
-  }
+  return requestJson<FoodSafetyDetail>(`/api/foods/${encodeURIComponent(foodId)}`);
 }
 
 // Module 4: Spot Reservation (Hold 15-30 min)
@@ -77,32 +66,24 @@ export async function holdSpotReservation(
   holdMinutes: number = 20,
   quantity: number = 1
 ): Promise<SpotReservationResult> {
-  try {
-    return await requestJson<SpotReservationResult>("/api/reservations/hold", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ foodItemId, buyerId, holdMinutes, quantity })
-    });
-  } catch {
-    return getMockReservationResult(foodItemId, buyerId, holdMinutes, quantity);
-  }
+  return requestJson<SpotReservationResult>("/api/reservations/hold", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ foodItemId, buyerId, holdMinutes, quantity }),
+  });
 }
 
-// Module 4: Pay Deposit ($1 / 10,000 VND)
+// Module 4: Pay Deposit (10,000 VND)
 export async function payReservationDeposit(
   reservationId: string,
   paymentMethod: string = "momo",
   amount: number = 10000
 ): Promise<DepositPaymentResult> {
-  try {
-    return await requestJson<DepositPaymentResult>(`/api/reservations/${reservationId}/deposit`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ paymentMethod, amount })
-    });
-  } catch {
-    return getMockDepositResult(amount, paymentMethod);
-  }
+  return requestJson<DepositPaymentResult>(`/api/reservations/${reservationId}/deposit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ paymentMethod, amount }),
+  });
 }
 
 // Module 4: Select Pickup Time Slot
@@ -112,58 +93,44 @@ export async function selectPickupSlot(
   slotEnd: string,
   dateStr?: string
 ) {
-  try {
-    return await requestJson<{ success: boolean; slot: string }>(`/api/reservations/${reservationId}/slot`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slotStart, slotEnd, dateStr })
-    });
-  } catch {
-    return { success: true, slot: `${slotStart} - ${slotEnd}` };
-  }
+  return requestJson<{ success: boolean; slot: string }>(`/api/reservations/${reservationId}/slot`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slotStart, slotEnd, dateStr }),
+  });
 }
 
-// Module 4: Cancel & Release to Waitlist
+// Module 4: Cancel & Release Order to Waitlist
 export async function cancelAndReleaseOrder(reservationId: string) {
-  try {
-    return await requestJson<{
-      success: boolean;
-      portionsReleased: number;
-      assignedToWaitlist: boolean;
-      nextBuyerName?: string | null;
-      depositTransferred: boolean;
-    }>(`/api/reservations/${reservationId}/cancel-release`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" }
-    });
-  } catch {
-    return {
-      success: true,
-      portionsReleased: 1,
-      assignedToWaitlist: true,
-      nextBuyerName: "Trần Bảo Long (Người chờ số 1)",
-      depositTransferred: true
-    };
-  }
+  return requestJson<{
+    success: boolean;
+    portionsReleased: number;
+    assignedToWaitlist: boolean;
+    nextBuyerName?: string | null;
+    depositTransferred: boolean;
+  }>(`/api/reservations/${reservationId}/cancel-release`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
-// Module 4: Waitlist Status & Join
-export async function getFoodWaitlist(foodId: string): Promise<WaitlistStatus> {
-  try {
-    return await requestJson<WaitlistStatus>(`/api/foods/${encodeURIComponent(foodId)}/waitlist`);
-  } catch {
-    return getMockWaitlistStatus();
-  }
+// Module 4: Get Waitlist Status
+export async function getFoodWaitlist(foodItemId: string): Promise<WaitlistStatus> {
+  return requestJson<WaitlistStatus>(`/api/foods/${encodeURIComponent(foodItemId)}/waitlist`);
 }
 
-export async function joinFoodWaitlist(foodId: string, userId: string, quantity: number = 1) {
-  try {
-    return await requestJson<{ success: boolean; waitlistId: string; position: number }>(`/api/foods/${encodeURIComponent(foodId)}/waitlist`, {
+// Module 4: Join Waitlist
+export async function joinFoodWaitlist(
+  foodItemId: string,
+  userId: string,
+  quantity: number = 1
+) {
+  return requestJson<{ success: boolean; waitlistId: string; position: number }>(
+    `/api/foods/${encodeURIComponent(foodItemId)}/waitlist`,
+    {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, quantity })
-    });
-  } catch {
-    return { success: true, waitlistId: `mock-wl-${Date.now()}`, position: 3 };
-  }
+      body: JSON.stringify({ userId, quantity }),
+    }
+  );
 }

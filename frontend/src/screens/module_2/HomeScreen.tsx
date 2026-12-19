@@ -17,7 +17,6 @@ import { BottomNavBar } from "../../components/BottomNavBar";
 import { FallbackPhoto } from "../../components/FallbackPhoto";
 import { foodPhoto } from "../../data/designPhotos";
 import { imageUrl } from "../../services/communityApi";
-import { MOCK_FOODS } from "../../data/offlineMockData";
 
 import type { CommunityFood } from "../../services/communityApi";
 
@@ -89,16 +88,16 @@ export default function HomeScreen({
       .then(([foodResult, savedResult]) => {
         if (!mounted) return;
 
-        const items = foodResult.items && foodResult.items.length > 0 ? (foodResult.items as Food[]) : MOCK_FOODS;
+        const items = (foodResult.items ?? []) as Food[];
         setFoods(items);
         setFavorites(savedResult.items ?? []);
         setError("");
       })
-      .catch(() => {
+      .catch((e) => {
         if (mounted) {
-          setFoods(MOCK_FOODS);
-          setFavorites(["44444444-4444-4444-8444-444444444441"]);
-          setError("");
+          setFoods([]);
+          setFavorites([]);
+          setError(e instanceof Error ? e.message : "Unable to load meals from server.");
         }
       })
       .finally(() => {
@@ -530,7 +529,7 @@ const s = StyleSheet.create({
   },
 
   topBar: {
-    height: 50,
+    height: 46,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -565,7 +564,7 @@ const s = StyleSheet.create({
 
   content: {
     paddingHorizontal: 17,
-    paddingTop: 10,
+    paddingTop: 2,
     paddingBottom: 24,
   },
 
@@ -573,7 +572,7 @@ const s = StyleSheet.create({
     color: colors.ink,
     fontSize: fontSizes.header,
     fontWeight: "600",
-    marginTop: 2,
+    marginTop: 0,
   },
 
   subtitle: {

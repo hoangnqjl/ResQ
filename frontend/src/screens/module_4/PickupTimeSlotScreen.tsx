@@ -35,7 +35,6 @@ export default function PickupTimeSlotScreen({ food, onBack, onChoose, onConfirm
       </View>
 
       <ScrollView contentContainerStyle={s.content}>
-        <View style={s.badgeBox}><Text style={s.badge}>US - D3 - 47</Text></View>
 
         <View style={s.orderSummary}>
           <Text style={s.foodName}>{food?.name ?? "Meal"}</Text>
@@ -113,7 +112,7 @@ export default function PickupTimeSlotScreen({ food, onBack, onChoose, onConfirm
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 56,
     flexDirection: "row",

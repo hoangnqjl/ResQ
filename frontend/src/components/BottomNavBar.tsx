@@ -9,6 +9,8 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fontSizes } from "../theme";
+import { BlurSurface } from "./BlurSurface";
+import { AnimatedPressable } from "./Motion";
 
 export const BOTTOM_TABS = [
   ["Home", "home-outline"],
@@ -44,14 +46,15 @@ export function BottomNavBar({
   ];
 
   return (
-    <View style={containerStyle}>
+    <BlurSurface intensity={20} style={containerStyle}>
       {BOTTOM_TABS.map(([label, icon]) => {
         const isActive = activeTab === label;
         return (
-          <Pressable
+          <AnimatedPressable
             key={label}
             onPress={() => onTabChange(label)}
             style={styles.tab}
+            scaleTo={0.88}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
             hitSlop={4}
@@ -69,20 +72,19 @@ export function BottomNavBar({
             >
               {label}
             </Text>
-          </Pressable>
+          </AnimatedPressable>
         );
       })}
-    </View>
+    </BlurSurface>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: "#ffffff",
+    height: 54,
+    borderRadius: 27,
     borderWidth: 1,
-    borderColor: "#e3ebe5",
+    borderColor: "rgba(227, 235, 229, 0.85)",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",

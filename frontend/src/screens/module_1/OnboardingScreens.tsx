@@ -15,7 +15,15 @@ const stepsSeller = [
   ["3", "Manage pickups and your shift", "Scan buyer QR codes to hand over orders. Track deposits, complaints and shift reports.", "qr-code-outline"],
 ];
 
-export function WelcomeScreen({ onChoose }: { onChoose: (role: "buyer" | "seller") => void }) {
+export function WelcomeScreen({
+  onChoose,
+  onLogin,
+  onSignUp,
+}: {
+  onChoose: (role: "buyer" | "seller") => void;
+  onLogin?: () => void;
+  onSignUp?: () => void;
+}) {
   return <ScrollView contentContainerStyle={s.welcomePage}>
     <View style={s.brand}><Text style={s.brandName}>ResQ</Text><Text style={s.brandTag}>FOOD RESCUE</Text></View>
     <View style={s.roleIllustration}>
@@ -27,6 +35,16 @@ export function WelcomeScreen({ onChoose }: { onChoose: (role: "buyer" | "seller
     <Text style={s.roleHeading}>How will you use ResQ?</Text>
     <Pressable style={s.roleCard} onPress={() => onChoose("buyer")}><View style={s.roleIcon}><Ionicons name="leaf-outline" size={22} color={colors.ink} /></View><View style={s.roleCopy}><Text style={s.roleTitle}>I am a buyer</Text><Text style={s.roleSub}>Find nearby meals and reserve your pickup</Text></View><Text style={s.chevron}>›</Text></Pressable>
     <Pressable style={s.roleCard} onPress={() => onChoose("seller")}><View style={s.roleIcon}><Ionicons name="storefront-outline" size={22} color={colors.ink} /></View><View style={s.roleCopy}><Text style={s.roleTitle}>I am a seller</Text><Text style={s.roleSub}>Share surplus and manage your store</Text></View><Text style={s.chevron}>›</Text></Pressable>
+    {onLogin && (
+      <Pressable onPress={onLogin} style={s.primary}>
+        <Text style={s.primaryText}>Sign In</Text>
+      </Pressable>
+    )}
+    {onSignUp && (
+      <Pressable onPress={onSignUp} style={s.textButton}>
+        <Text style={[s.textButtonText, { color: colors.primary, fontWeight: "700" }]}>Create an account</Text>
+      </Pressable>
+    )}
     <Text style={s.roleHint}>You can switch roles later in the menu.</Text>
     <Text style={s.terms}>Terms of service  ·  Privacy policy</Text>
   </ScrollView>;

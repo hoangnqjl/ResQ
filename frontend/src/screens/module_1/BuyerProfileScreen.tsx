@@ -15,6 +15,12 @@ import { foodPhoto, capybaraProfilePhoto } from "../../data/designPhotos";
 
 type Props = {
   userName?: string;
+  phone?: string;
+  address?: string;
+  mealsRescued?: number;
+  reviewsCount?: number;
+  trustScore?: string;
+  rescuedPhotos?: string[];
   isIncognito?: boolean;
   isGuest?: boolean;
   onBack?: () => void;
@@ -26,26 +32,14 @@ type Props = {
   onTabChange?: (tab: string) => void;
 };
 
-// 6 demo meal photos for the 3-column grid
-const MEAL_PHOTOS = [
-  foodPhoto("chicken"),
-  foodPhoto("salmon"),
-  foodPhoto("noodles"),
-  foodPhoto("pancakes"),
-  foodPhoto("avocado"),
-  foodPhoto("pasta"),
-];
-
-const TABS = [
-  ["Home", "home-outline"],
-  ["Explore", "search-outline"],
-  ["Maps", "map-outline"],
-  ["Saved", "bookmark-outline"],
-  ["Profile", "person-outline"],
-] as const;
-
 export default function BuyerProfileScreen({
-  userName = "Nguyen Capybaras",
+  userName = "User",
+  phone,
+  address,
+  mealsRescued = 0,
+  reviewsCount = 0,
+  trustScore = "—",
+  rescuedPhotos = [],
   isIncognito = false,
   isGuest = false,
   onBack,
@@ -90,8 +84,8 @@ export default function BuyerProfileScreen({
   const displayName = isIncognito ? "Anonymous Buyer" : userName;
   const displayAddress = isIncognito
     ? "********************"
-    : "Tổ 1, Phường Ngũ Hành Sơn, Đà Nẵng";
-  const displayPhone = isIncognito ? "********************" : "(+84) 0123456789";
+    : (address || "No address set");
+  const displayPhone = isIncognito ? "********************" : (phone || "No phone set");
 
   return (
     <View style={s.root}>
@@ -135,15 +129,15 @@ export default function BuyerProfileScreen({
           {/* 3 Stats */}
           <View style={s.statsContainer}>
             <View style={s.statItem}>
-              <Text style={s.statValue}>{isGuest ? "24" : "18"}</Text>
+              <Text style={s.statValue}>{String(mealsRescued)}</Text>
               <Text style={s.statLabel}>Meals rescued</Text>
             </View>
             <View style={s.statItem}>
-              <Text style={s.statValue}>{isGuest ? "15" : "12"}</Text>
+              <Text style={s.statValue}>{String(reviewsCount)}</Text>
               <Text style={s.statLabel}>Reviews</Text>
             </View>
             <View style={s.statItem}>
-              <Text style={s.statValue}>{isGuest ? "4.9" : "4.8"}</Text>
+              <Text style={s.statValue}>{trustScore}</Text>
               <Text style={s.statLabel}>Trust score</Text>
             </View>
           </View>
@@ -279,13 +273,21 @@ export default function BuyerProfileScreen({
 
         {/* 3-Column Photo Grid (Visible in Normal Mode) */}
         {!isIncognito ? (
-          <View style={s.gridContainer}>
-            {MEAL_PHOTOS.map((src, idx) => (
-              <View key={idx} style={s.gridItem}>
-                <Image source={src} style={s.gridPhoto} resizeMode="cover" />
-              </View>
-            ))}
-          </View>
+          rescuedPhotos.length > 0 ? (
+            <View style={s.gridContainer}>
+              {rescuedPhotos.map((uri, idx) => (
+                <View key={idx} style={s.gridItem}>
+                  <Image source={{ uri }} style={s.gridPhoto} resizeMode="cover" />
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View style={{ alignItems: "center", paddingVertical: 36, gap: 6 }}>
+              <Ionicons name="leaf-outline" size={28} color={colors.muted} />
+              <Text style={{ color: colors.ink, fontWeight: "700", fontSize: fontSizes.body }}>No rescued meals yet</Text>
+              <Text style={{ color: colors.muted, fontSize: fontSizes.caption }}>Your rescued meals will appear here.</Text>
+            </View>
+          )
         ) : (
           <View style={s.emptyIncognitoFeed} />
         )}

@@ -21,7 +21,7 @@ export default function ComplaintRefundPolicyScreen({ food, onBack, onNavigate }
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Chính sách khiếu nại & Hoàn tiền</Text>
         <View style={{ width: 24 }} />
@@ -29,7 +29,6 @@ export default function ComplaintRefundPolicyScreen({ food, onBack, onNavigate }
 
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.card}>
-          <Text style={s.badge}>US - C3 (Figma 1:28456)</Text>
           <Text style={s.title}>Cam kết bồi hoàn chất lượng 100%</Text>
           <Text style={s.sub}>Quy định kiểm duyệt tranh chấp giữa người mua và người bán</Text>
 
@@ -73,7 +72,7 @@ export default function ComplaintRefundPolicyScreen({ food, onBack, onNavigate }
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",

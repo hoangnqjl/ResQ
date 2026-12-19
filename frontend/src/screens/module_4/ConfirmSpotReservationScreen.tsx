@@ -17,7 +17,7 @@ import { imageUrl } from "../../services/communityApi";
 type Props = {
   food?: FoodSafetyDetail;
   onBack: () => void;
-  onLater: () => void;
+  onLater?: () => void;
   onHold: (minutes: number, quantity: number) => Promise<void>;
 };
 
@@ -25,114 +25,146 @@ export default function ConfirmSpotReservationScreen({ food, onBack, onLater, on
   const [minutes, setMinutes] = useState(20);
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
-  const price = Number(food?.current_price ?? 24000);
-  const money = (value: number) => `${value.toLocaleString("vi-VN")}đ`;
+  const price = Number(food?.current_price ?? 0);
+  const money = (value: number) => (value === 0 ? "0đ" : `${value.toLocaleString("vi-VN")}đ`);
 
   const calculateArrival = () => {
     const d = new Date();
     d.setMinutes(d.getMinutes() + minutes);
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   };
 
   return (
     <View style={s.container}>
+      {/* Header */}
       <View style={s.header}>
-        <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Text style={s.backIcon}>‹</Text>
+        <Pressable onPress={onBack} style={s.circleBtn} hitSlop={8} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={20} color={colors.ink} />
         </Pressable>
-        <Text style={s.headerTitle}>Confirm Spot Reservation</Text>
-        <View style={{ width: 38 }} />
+        <Text style={s.headerTitle}>Confirm Your Spot Reservation</Text>
+        <Pressable
+          onPress={() =>
+            Alert.alert(
+              "Spot Reservation",
+              "Your meal is held exclusively for the selected duration while you travel to the store."
+            )
+          }
+          style={s.circleBtn}
+          hitSlop={8}
+          accessibilityLabel="More"
+        >
+          <Ionicons name="ellipsis-horizontal" size={18} color={colors.ink} />
+        </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={s.content}>
-        <View style={s.badgeBox}><Text style={s.badge}>US - D1 - 41</Text></View>
-
+      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+        {/* Food Summary Card */}
         <View style={s.foodCard}>
           <FallbackPhoto
             uri={imageUrl(food?.image_url)}
             fallback={foodPhoto(food?.name ?? "chicken rice")}
             style={s.foodThumb}
           />
-          <View style={{ flex: 1 }}>
-            <Text style={s.foodName}>{food?.name ?? "Combo Sushi & Rice"} × {quantity}</Text>
-            <Text style={s.shopSub}>{food?.shop_name ?? "ResQ Demo Kitchen"} · {food?.address ?? "Pickup address"}</Text>
-            <Text style={s.closeTime}>Store closes at 22:45</Text>
-            <Text style={s.priceHighlight}>{money(price * quantity)}</Text>
-          </View>
-        </View>
-
-        <View style={s.card}>
-          <Text style={s.cardTitle}>Portion Quantity:</Text>
-          <View style={s.qtyRow}>
-            <Pressable
-              style={[s.qtyBtn, quantity <= 1 && s.qtyBtnDisabled]}
-              onPress={() => setQuantity((q) => Math.max(1, q - 1))}
-              disabled={quantity <= 1}
-            >
-              <Ionicons name="remove" size={18} color={colors.ink} />
-            </Pressable>
-            <Text style={s.qtyVal}>{quantity}</Text>
-            <Pressable
-              style={s.qtyBtn}
-              onPress={() => setQuantity((q) => Math.min(food?.quantity_available ?? q + 1, q + 1))}
-              disabled={quantity >= (food?.quantity_available ?? 99)}
-            >
-              <Ionicons name="add" size={18} color={colors.ink} />
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={s.card}>
-          <View style={s.rowBetween}>
-            <Text style={s.cardTitle}>Holding Duration</Text>
-            <Text style={s.badgeHighlight}>{minutes} mins selected</Text>
-          </View>
-          <Text style={s.cardSub}>
-            The system temporarily locks this meal while you are heading to the store.
-          </Text>
-
-          <View style={s.timeRow}>
-            {[15, 20, 30].map((m) => (
+          <View style={s.foodInfo}>
+            <View style={s.foodTitleRow}>
+              <Text style={s.foodName} numberOfLines={1}>
+                {food?.name ?? "Meal"}
+              </Text>
               <Pressable
-                key={m}
-                style={[s.timeBtn, minutes === m && s.timeBtnActive]}
-                onPress={() => setMinutes(m)}
+                onPress={() =>
+                  setQuantity((q) => (q >= Math.min(food?.quantity_available ?? 5, 5) ? 1 : q + 1))
+                }
+                hitSlop={8}
               >
-                <Text style={[s.timeText, minutes === m && s.timeTextActive]}>{m} mins</Text>
+                <Text style={s.qtyText}>x{quantity}</Text>
               </Pressable>
-            ))}
+            </View>
+            <Text style={s.shopName} numberOfLines={1}>
+              {food?.shop_name ?? "Store"} ·
+            </Text>
+            <Text style={s.priceText}>{money(price * quantity)}</Text>
+          </View>
+        </View>
+
+        {/* Soft Green Location & Store Hours Card */}
+        <View style={s.locationCard}>
+          <View style={s.locRow}>
+            <Ionicons name="location-outline" size={18} color={colors.primary} style={{ marginTop: 2 }} />
+            <Text style={s.locText}>{food?.address ?? "Store pickup address"}</Text>
+          </View>
+          <View style={s.locRow}>
+            <Ionicons name="time-outline" size={18} color={colors.primary} />
+            <Text style={s.locText}>Store closes at 22:45</Text>
+          </View>
+        </View>
+
+        {/* Hold Reservation For */}
+        <View style={s.holdSection}>
+          <View style={s.holdHeader}>
+            <Text style={s.holdTitle}>Hold reservation for</Text>
+            <Text style={s.holdSelected}>{minutes} mins selected</Text>
           </View>
 
-          <View style={s.alertNote}>
-            <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
-            <Text style={s.alertText}>
-              This meal is reserved specifically for you. If the time expires without pickup, it will automatically release to others or move to the waitlist.
+          <View style={s.pillRow}>
+            {[15, 20, 30].map((m) => {
+              const active = minutes === m;
+              return (
+                <Pressable
+                  key={m}
+                  onPress={() => setMinutes(m)}
+                  style={[s.timePill, active && s.timePillActive]}
+                >
+                  <Text style={[s.timePillText, active && s.timePillTextActive]}>{m} min</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={s.infoRow}>
+            <Ionicons name="information-circle-outline" size={16} color={colors.primary} style={{ marginTop: 1 }} />
+            <Text style={s.infoText}>
+              Item is reserved for you. Once time expires, it becomes available to others automatically.
             </Text>
           </View>
         </View>
 
-        <View style={s.card}>
-          <Text style={s.cardTitle}>Pickup Window</Text>
-          <View style={s.windowRow}>
-            <Ionicons name="bicycle-outline" size={24} color={colors.primary} />
-            <View>
-              <Text style={s.windowTime}>Estimated arrival before {calculateArrival()}</Text>
-              <Text style={s.windowSub}>Estimated arrival time based on your travel time.</Text>
-            </View>
+        {/* Pickup Window Card */}
+        <View style={s.pickupCard}>
+          <View style={s.pickupIconBox}>
+            <Ionicons name="timer-outline" size={20} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={s.pickupLabel}>PICKUP WINDOW</Text>
+            <Text style={s.pickupTime}>Estimated until {calculateArrival()}</Text>
           </View>
         </View>
       </ScrollView>
 
-      <View style={s.bottom}>
-        <Pressable style={s.laterBtn} onPress={onLater}><Text style={s.laterText}>Later</Text></Pressable>
-        <Pressable style={[s.actionBtn, busy && { opacity: 0.65 }]} disabled={busy} onPress={async () => {
-          setBusy(true);
-          try { await onHold(minutes, quantity); }
-          catch (error) { Alert.alert("Unable to hold spot", error instanceof Error ? error.message : "Please try again."); }
-          finally { setBusy(false); }
-        }}>
-          <Text style={s.actionBtnText}>{busy ? "Reserving spot…" : "I'm on my way"}</Text>
-          <Ionicons name="arrow-forward" size={18} color={colors.white} />
+      {/* Stacked Bottom Pill Buttons */}
+      <View style={s.bottomActions}>
+        <Pressable
+          style={[s.primaryBtn, busy && { opacity: 0.65 }]}
+          disabled={busy}
+          onPress={async () => {
+            setBusy(true);
+            try {
+              await onHold(minutes, quantity);
+            } catch (error) {
+              Alert.alert(
+                "Unable to hold spot",
+                error instanceof Error ? error.message : "Please try again."
+              );
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Text style={s.primaryBtnText}>{busy ? "Reserving…" : "I'm on my way"}</Text>
+          {!busy && <Ionicons name="walk-outline" size={18} color={colors.white} />}
+        </Pressable>
+
+        <Pressable style={s.secondaryBtn} onPress={onLater ?? onBack} disabled={busy}>
+          <Text style={s.secondaryBtnText}>Later</Text>
         </Pressable>
       </View>
     </View>
@@ -140,150 +172,216 @@ export default function ConfirmSpotReservationScreen({ food, onBack, onLater, on
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
-    height: 56,
+    height: 60,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingTop: 4,
+    paddingHorizontal: 18,
     backgroundColor: colors.white,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
   },
-  backBtn: {
-    height: 38,
-    width: 38,
-    borderRadius: 19,
+  circleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: colors.line,
-    justifyContent: "center",
     alignItems: "center",
-  },
-  backIcon: {
-    fontSize: 24,
-    color: colors.ink,
-    marginTop: -3,
+    justifyContent: "center",
+    backgroundColor: colors.white,
   },
   headerTitle: {
     fontSize: fontSizes.bodyLarge,
-    fontWeight: "800",
+    fontWeight: "700",
     color: colors.ink,
     flex: 1,
     textAlign: "center",
+    marginHorizontal: 8,
   },
-  content: { padding: 16, gap: 14, paddingBottom: 100 },
-  badgeBox: { alignItems: "flex-start" },
-  badge: {
-    fontSize: fontSizes.caption,
-    fontWeight: "800",
-    color: colors.primary,
-    backgroundColor: colors.pale,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
+  content: {
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 24,
+    gap: 18,
   },
   foodCard: {
     flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
     backgroundColor: colors.white,
-    padding: 12,
-    borderRadius: 14,
+    padding: 14,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.line,
-    gap: 12,
   },
-  foodThumb: { width: 70, height: 70, borderRadius: 10 },
-  foodName: { fontSize: fontSizes.bodyLarge, fontWeight: "700", color: colors.ink },
-  shopSub: { fontSize: fontSizes.caption, color: colors.muted, marginTop: 2 },
-  closeTime: { fontSize: fontSizes.micro, color: colors.orange, marginTop: 2 },
-  priceHighlight: { fontSize: fontSizes.subtitle, fontWeight: "800", color: colors.primary, marginTop: 4 },
-  card: { backgroundColor: colors.white, padding: 16, borderRadius: 14, borderWidth: 1, borderColor: colors.line },
-  cardTitle: { fontSize: fontSizes.bodyLarge, fontWeight: "700", color: colors.ink },
-  cardSub: { fontSize: fontSizes.bodyMedium, color: colors.muted, marginTop: 4 },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  badgeHighlight: {
-    fontSize: fontSizes.caption,
-    fontWeight: "700",
-    color: colors.primary,
-    backgroundColor: colors.pale,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+  foodThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 12,
   },
-  qtyRow: { flexDirection: "row", alignItems: "center", gap: 16, marginTop: 12 },
-  qtyBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.pale,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  qtyBtnDisabled: { opacity: 0.4 },
-  qtyVal: { fontSize: fontSizes.subtitle, fontWeight: "700", color: colors.ink },
-  timeRow: { flexDirection: "row", gap: 10, marginTop: 14 },
-  timeBtn: {
+  foodInfo: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: colors.pale2,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-    alignItems: "center",
+    gap: 4,
   },
-  timeBtnActive: { backgroundColor: colors.pale, borderColor: colors.primary },
-  timeText: { fontSize: fontSizes.bodyMedium, fontWeight: "600", color: colors.muted },
-  timeTextActive: { color: colors.primary, fontWeight: "800" },
-  alertNote: {
+  foodTitleRow: {
     flexDirection: "row",
-    backgroundColor: colors.pale,
-    padding: 12,
-    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
-    marginTop: 14,
   },
-  alertText: { fontSize: fontSizes.caption, color: colors.ink, lineHeight: 18, flex: 1 },
-  windowRow: {
+  foodName: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.ink,
+    flex: 1,
+  },
+  qtyText: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.ink,
+  },
+  shopName: {
+    fontSize: 13,
+    color: colors.muted,
+  },
+  priceText: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: colors.ink,
+    marginTop: 2,
+  },
+  locationCard: {
+    backgroundColor: "#eaf3eb",
+    borderRadius: 18,
+    padding: 16,
+    gap: 12,
+  },
+  locRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  locText: {
+    flex: 1,
+    fontSize: 13.5,
+    color: colors.ink,
+    lineHeight: 20,
+  },
+  holdSection: {
+    gap: 12,
+  },
+  holdHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  holdTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.ink,
+  },
+  holdSelected: {
+    fontSize: 12.5,
+    fontWeight: "500",
+    color: colors.ink,
+  },
+  pillRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  timePill: {
+    flex: 1,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: "#eaf3eb",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  timePillActive: {
+    backgroundColor: colors.primary,
+  },
+  timePillText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+  timePillTextActive: {
+    color: colors.white,
+    fontWeight: "700",
+  },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: colors.ink,
+    lineHeight: 18,
+  },
+  pickupCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: colors.pale2,
-    padding: 12,
-    borderRadius: 10,
-    marginTop: 10,
-  },
-  windowTime: { fontSize: fontSizes.bodyMedium, fontWeight: "700", color: colors.ink },
-  windowSub: { fontSize: fontSizes.caption, color: colors.muted, marginTop: 2 },
-  bottom: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: colors.white,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 14,
   },
-  cọcNotice: { fontSize: fontSizes.micro, color: colors.muted },
-  bottomTotal: { fontSize: fontSizes.title, fontWeight: "800", color: colors.primary },
-  actionBtn: {
-    flex: 1,
+  pickupIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#eaf3eb",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pickupLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.muted,
+    letterSpacing: 0.6,
+  },
+  pickupTime: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.ink,
+    marginTop: 2,
+  },
+  bottomActions: {
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 20,
+    gap: 10,
+    backgroundColor: colors.white,
+  },
+  primaryBtn: {
+    height: 50,
+    borderRadius: 25,
     backgroundColor: colors.primary,
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: 12,
+    justifyContent: "center",
     gap: 8,
   },
-  actionBtnText: { color: colors.white, fontWeight: "700", fontSize: fontSizes.body },
-  laterBtn: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 46, borderRadius: 24, backgroundColor: colors.pale },
-  laterText: { color: colors.primary, fontWeight: "700", fontSize: fontSizes.body },
+  primaryBtnText: {
+    color: colors.white,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  secondaryBtn: {
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#eaf3eb",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryBtnText: {
+    color: colors.ink,
+    fontSize: 15,
+    fontWeight: "700",
+  },
 });
-

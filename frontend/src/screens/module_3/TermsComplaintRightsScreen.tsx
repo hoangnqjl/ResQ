@@ -20,7 +20,7 @@ export default function TermsComplaintRightsScreen({ food, onBack, onNavigate }:
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Điều khoản & Quyền lợi</Text>
         <View style={{ width: 24 }} />
@@ -28,7 +28,6 @@ export default function TermsComplaintRightsScreen({ food, onBack, onNavigate }:
 
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.card}>
-          <Text style={s.badge}>US - C1 - 39</Text>
           <Text style={s.title}>Minh bạch - Công bằng - Bảo vệ quyền lợi</Text>
           <Text style={s.sub}>Quy định áp dụng cho {food?.name ?? "món ăn này"} và mọi đơn hàng trên ResQ</Text>
 
@@ -76,7 +75,7 @@ export default function TermsComplaintRightsScreen({ food, onBack, onNavigate }:
           </Pressable>
 
           <Pressable style={s.nextBtn} onPress={() => onNavigate("confirmSpotReservation")}>
-            <Text style={s.nextBtnText}>Đã hiểu & Tiếp tục Giữ chỗ (Module 4)</Text>
+            <Text style={s.nextBtnText}>Đã hiểu & Tiếp tục Giữ chỗ</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </Pressable>
         </View>
@@ -86,7 +85,7 @@ export default function TermsComplaintRightsScreen({ food, onBack, onNavigate }:
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",

@@ -21,14 +21,13 @@ export default function CancelReleaseScreen({ food, onBack, onNavigate }: Props)
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Hủy & Giải phóng suất</Text>
         <View style={{ width: 24 }} />
       </View>
 
       <ScrollView contentContainerStyle={s.content}>
-        <View style={s.badgeBox}><Text style={s.badge}>US - D4 - 53</Text></View>
 
         <View style={s.card}>
           <Text style={s.cardHeader}>Đơn hàng quá hạn</Text>
@@ -86,7 +85,7 @@ export default function CancelReleaseScreen({ food, onBack, onNavigate }: Props)
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",

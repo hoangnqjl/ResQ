@@ -1,4 +1,4 @@
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fontSizes } from "../theme";
 import { capybaraProfilePhoto, resqFoodLogoPhoto } from "../data/designPhotos";
@@ -7,9 +7,9 @@ type Item = [string, string, string];
 const groups: [string, Item[]][] = [
   ["PRIMARY NAVIGATION", [["home-outline", "Home", "home"], ["grid-outline", "Explore", "explore"], ["map-outline", "Food Heatmap", "maps"], ["bookmark-outline", "Saved Items", "saved"], ["receipt-outline", "My Orders", "orders"]]],
   ["COMMUNITY & SPECIALS", [["gift-outline", "0₫ Sharing Corner", "sharing"], ["notifications-outline", "Secret Box", "budgetBags"]]],
-  ["SELLER & IMPACT", [["add-circle-outline", "Seller Studio · M6", "sellerStudio"], ["bar-chart-outline", "Shift & Impact · M7", "shiftImpact"]]],
+  ["SELLER & IMPACT", [["add-circle-outline", "Seller Studio", "sellerStudio"], ["bar-chart-outline", "Shift & Impact", "shiftImpact"]]],
   ["SAFETY & POLICIES", [["shield-checkmark-outline", "Food Safety & Storage", "safety"], ["document-text-outline", "Complaint & Refund Policy", "complaints"]]],
-  ["TRUST & SAFETY", [["shield-outline", "Trust & Complaints · M8", "trustComplaints"]]],
+  ["TRUST & SAFETY", [["shield-outline", "Trust & Complaints", "trustComplaints"]]],
   ["PREFERENCES", [["leaf-outline", "Dietary & Allergy Filters", "buyerSetup"], ["lock-closed-outline", "Incognito & Privacy", "privacy"], ["help-circle-outline", "Help & Support Center", "help"]]],
 ];
 
@@ -28,7 +28,7 @@ export function AppDrawer({ visible, name, role = "buyer", activeTab = "Home", o
         </View>
         <Pressable onPress={() => onNavigate(role === "seller" ? "sellerProfile" : "buyerProfile")} style={s.profileRow}>
           <Image source={capybaraProfilePhoto} style={s.avatar} />
-          <View style={s.profileCopy}><Text numberOfLines={1} style={s.profileName}>{name || "ResQ member"}</Text><Text style={s.handle}>{role === "seller" ? "Store Owner · Tap to view" : "@Capibaras"}</Text></View>
+          <View style={s.profileCopy}><Text numberOfLines={1} style={s.profileName}>{name || "ResQ member"}</Text><Text style={s.handle}>{role === "seller" ? "Store Owner · Tap to view" : "ResQ Member · Tap to view"}</Text></View>
         </Pressable>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.menuScroll}>
           {groups.map(([heading, items], groupIndex) => <View key={heading} style={s.group}>
@@ -59,9 +59,25 @@ export function AppDrawer({ visible, name, role = "buyer", activeTab = "Home", o
   </Modal>;
 }
 
+const webScrimBlur: any = Platform.OS === "web" ? { backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" } : {};
+const webDrawerBlur: any = Platform.OS === "web" ? { backdropFilter: "blur(22px)", WebkitBackdropFilter: "blur(22px)" } : {};
+
 const s = StyleSheet.create({
-  scrim: { flex: 1, flexDirection: "row", backgroundColor: "rgba(0,0,0,0.32)" },
-  drawer: { width: 335, maxWidth: "88%", marginTop: 59, backgroundColor: colors.white, borderTopRightRadius: 25, borderBottomRightRadius: 25, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, elevation: 12 },
+  scrim: { flex: 1, flexDirection: "row", backgroundColor: "rgba(18, 34, 25, 0.28)", ...webScrimBlur },
+  drawer: {
+    width: 310,
+    maxWidth: "84%",
+    backgroundColor: "rgba(255, 255, 255, 0.84)",
+    borderTopRightRadius: 24,
+    borderBottomRightRadius: 24,
+    borderRightWidth: 1,
+    borderColor: "rgba(225, 233, 225, 0.9)",
+    paddingHorizontal: 18,
+    paddingTop: 22,
+    paddingBottom: 20,
+    elevation: 14,
+    ...webDrawerBlur,
+  },
   brandRow: { height: 46, flexDirection: "row", alignItems: "center", gap: 8 },
   brandLogo: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.pale },
   brand: { flex: 1, color: colors.ink, fontSize: fontSizes.bodyLarge, fontWeight: "600" },

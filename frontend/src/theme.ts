@@ -14,10 +14,10 @@ export const colors = {
 };
 
 export const fontSizes = {
-  mini: 9,
-  micro: 10,
-  badge: 11,
-  caption: 12,
+  mini: 11,
+  micro: 12,
+  badge: 12,
+  caption: 13,
   bodySmall: 13,
   bodyMedium: 14,
   body: 15,

@@ -1,5 +1,5 @@
-import React, { createContext, forwardRef, useContext, useMemo, useRef } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
+import React, { Children, forwardRef, isValidElement, useEffect, useMemo, useRef } from "react";
+import { StyleSheet, View, type ViewProps } from "react-native";
 
 export type Region = {
   latitude: number;
@@ -16,14 +16,14 @@ export type MapViewProps = ViewProps & {
   showsCompass?: boolean;
   scrollEnabled?: boolean;
   zoomEnabled?: boolean;
-  pitchEnabled?: boolean;
-  rotateEnabled?: boolean;
-  style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 };
 
 export type MapMarkerProps = {
-  coordinate: { latitude: number; longitude: number };
+  coordinate: {
+    latitude: number;
+    longitude: number;
+  };
   title?: string;
   description?: string;
   onPress?: () => void;
@@ -31,7 +31,10 @@ export type MapMarkerProps = {
 };
 
 export type MapCircleProps = {
-  center: { latitude: number; longitude: number };
+  center: {
+    latitude: number;
+    longitude: number;
+  };
   radius: number;
   strokeColor?: string;
   strokeWidth?: number;
@@ -39,109 +42,187 @@ export type MapCircleProps = {
 };
 
 const DEFAULT_REGION: Region = {
-  latitude: 15.9748,
-  longitude: 108.25,
-  latitudeDelta: 0.05,
-  longitudeDelta: 0.05,
+  latitude: 16.0580,
+  longitude: 108.2250,
+  latitudeDelta: 0.08,
+  longitudeDelta: 0.08,
 };
-
-const MapContext = createContext<{ region: Region; width: number; height: number }>({
-  region: DEFAULT_REGION,
-  width: 414,
-  height: 850,
-});
 
 export const PROVIDER_DEFAULT = undefined;
 
-export const Marker: React.FC<MapMarkerProps> = ({ children, onPress, coordinate }) => {
-  const { region, width, height } = useContext(MapContext);
-  const longitudeSpan = Math.max(region.longitudeDelta, 0.001);
-  const latitudeSpan = Math.max(region.latitudeDelta, 0.001);
-  const x = ((coordinate.longitude - (region.longitude - longitudeSpan / 2)) / longitudeSpan) * width;
-  const y = ((region.latitude + latitudeSpan / 2 - coordinate.latitude) / latitudeSpan) * height;
-  if (x < -50 || x > width + 50 || y < -70 || y > height + 30) return null;
+export const Marker: React.FC<MapMarkerProps> = () => null;
+export const Circle: React.FC<MapCircleProps> = () => null;
+export const Callout: React.FC<{ children?: React.ReactNode }> = () => null;
 
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={[styles.marker, { left: x, top: y }]}
-    >
-      {children}
-    </Pressable>
-  );
-};
-
-export const Circle: React.FC<MapCircleProps> = ({ center, radius, strokeColor = "#378b5e", strokeWidth = 2, fillColor = "rgba(55,139,94,0.14)" }) => {
-  const { region, width, height } = useContext(MapContext);
-  const latitudeRadius = radius / 111_320;
-  const longitudeRadius = radius / (111_320 * Math.max(Math.cos((center.latitude * Math.PI) / 180), 0.15));
-  const diameterX = (longitudeRadius * 2 / Math.max(region.longitudeDelta, 0.001)) * width;
-  const diameterY = (latitudeRadius * 2 / Math.max(region.latitudeDelta, 0.001)) * height;
-  const x = ((center.longitude - (region.longitude - region.longitudeDelta / 2)) / region.longitudeDelta) * width;
-  const y = ((region.latitude + region.latitudeDelta / 2 - center.latitude) / region.latitudeDelta) * height;
-
-  return <View pointerEvents="none" style={[styles.circle, { left: x - diameterX / 2, top: y - diameterY / 2, width: diameterX, height: diameterY, borderColor: strokeColor, borderWidth: strokeWidth, backgroundColor: fillColor }]} />;
-};
-
-export const Callout: React.FC<{ children?: React.ReactNode }> = ({ children }) => <View>{children}</View>;
-
-export const RealMapView = forwardRef<any, MapViewProps>(({ style, children, initialRegion, region, scrollEnabled = true, zoomEnabled = true, onLayout, ...viewProps }, ref) => {
-  const host = useRef<any>(null);
-  const mapRegion = region ?? initialRegion ?? DEFAULT_REGION;
-  const resolvedRef = (node: any) => {
-    host.current = node;
-    if (typeof ref === "function") ref(node);
-    else if (ref) ref.current = node;
-  };
-  const embedUrl = useMemo(() => {
-    const halfLat = Math.max(mapRegion.latitudeDelta / 2, 0.003);
-    const halfLng = Math.max(mapRegion.longitudeDelta / 2, 0.003);
-    const bbox = [mapRegion.longitude - halfLng, mapRegion.latitude - halfLat, mapRegion.longitude + halfLng, mapRegion.latitude + halfLat].join(",");
-    return `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${mapRegion.latitude}%2C${mapRegion.longitude}`;
-  }, [mapRegion]);
-
-  return (
-    <View
-      {...viewProps}
-      ref={resolvedRef}
-      onLayout={(event) => {
-        host.current?.setNativeProps?.({});
-        onLayout?.(event);
-      }}
-      style={[StyleSheet.absoluteFill, styles.map, style]}
-    >
-      <iframe
-        title="OpenStreetMap"
-        src={embedUrl}
-        loading="lazy"
-        referrerPolicy="strict-origin-when-cross-origin"
-        style={{ border: 0, width: "100%", height: "100%", display: "block", pointerEvents: scrollEnabled || zoomEnabled ? "auto" : "none" }}
-      />
-      <View pointerEvents="none" style={styles.attribution}>
-        <Text style={styles.attributionText}>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ color: "#40564a" }}>OpenStreetMap</a> contributors</Text>
-      </View>
-      <MapChildrenLayer>{children}</MapChildrenLayer>
-    </View>
-  );
-});
-
-function MapChildrenLayer({ children }: { children?: React.ReactNode }) {
-  const [size, setSize] = React.useState({ width: 414, height: 850 });
-  const region = useContext(MapContext).region;
-  return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill} onLayout={(event) => setSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
-      <MapContext.Provider value={{ region, ...size }}>{children}</MapContext.Provider>
-    </View>
-  );
+function extractLabel(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(extractLabel).filter(Boolean).join(" ");
+  if (isValidElement(node)) {
+    const props = node.props as { children?: React.ReactNode };
+    return extractLabel(props?.children);
+  }
+  return "";
 }
+
+function collectMapItems(children: React.ReactNode) {
+  const markers: Array<{ lat: number; lng: number; label: string; onPress?: () => void }> = [];
+  const circles: Array<{ lat: number; lng: number; radius: number; strokeColor: string; fillColor: string }> = [];
+
+  const walk = (nodes: React.ReactNode) => {
+    Children.forEach(nodes, (child) => {
+      if (!isValidElement(child)) return;
+      if (child.type === Marker) {
+        const p = child.props as MapMarkerProps;
+        if (p.coordinate) {
+          const text = extractLabel(p.children).trim() || p.title || "Shop";
+          markers.push({
+            lat: Number(p.coordinate.latitude),
+            lng: Number(p.coordinate.longitude),
+            label: text,
+            onPress: p.onPress,
+          });
+        }
+      } else if (child.type === Circle) {
+        const p = child.props as MapCircleProps;
+        if (p.center) {
+          circles.push({
+            lat: Number(p.center.latitude),
+            lng: Number(p.center.longitude),
+            radius: Number(p.radius || 500),
+            strokeColor: p.strokeColor || "#176b49",
+            fillColor: p.fillColor || "rgba(23,107,73,0.14)",
+          });
+        }
+      } else {
+        const props = child.props as { children?: React.ReactNode };
+        if (props?.children) walk(props.children);
+      }
+    });
+  };
+  walk(children);
+  return { markers, circles };
+}
+
+export const RealMapView = forwardRef<any, MapViewProps>(
+  ({ style, children, initialRegion, region, scrollEnabled = true, zoomEnabled = true, onLayout, ...viewProps }, ref) => {
+    const mapRegion = region ?? initialRegion ?? DEFAULT_REGION;
+    const { markers, circles } = useMemo(() => collectMapItems(children), [children]);
+    const handlersRef = useRef<Array<(() => void) | undefined>>([]);
+    handlersRef.current = markers.map((m) => m.onPress);
+
+    const mapId = useRef(`resq-map-${Math.random().toString(36).slice(2, 8)}`).current;
+
+    useEffect(() => {
+      const onMessage = (event: MessageEvent) => {
+        if (event.data?.mapId === mapId && event.data?.type === "marker-click") {
+          const idx = Number(event.data.index);
+          handlersRef.current[idx]?.();
+        }
+      };
+      window.addEventListener("message", onMessage);
+      return () => window.removeEventListener("message", onMessage);
+    }, [mapId]);
+
+    const zoom = useMemo(() => {
+      const d = Math.max(mapRegion.longitudeDelta || 0.05, 0.005);
+      return Math.max(11, Math.min(17, Math.round(Math.log2(360 / d) - 1)));
+    }, [mapRegion.longitudeDelta]);
+
+    const srcDoc = useMemo(() => {
+      const safeMarkers = JSON.stringify(markers.map(({ lat, lng, label }) => ({ lat, lng, label })));
+      const safeCircles = JSON.stringify(circles);
+      return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #e9eee8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .resq-pin {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      color: #193d2e;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1.5px solid #176b49;
+      box-shadow: 0 3px 10px rgba(23, 107, 73, 0.22);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+    .resq-pin:hover { transform: scale(1.06); background: #176b49; color: #ffffff; }
+    .leaflet-control-attribution { font-size: 9px !important; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>
+    var map = L.map('map', {
+      zoomControl: false,
+      dragging: ${scrollEnabled},
+      scrollWheelZoom: ${zoomEnabled},
+      touchZoom: ${zoomEnabled}
+    }).setView([${mapRegion.latitude}, ${mapRegion.longitude}], ${zoom});
+
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+
+    var circles = ${safeCircles};
+    circles.forEach(function(c) {
+      L.circle([c.lat, c.lng], {
+        color: c.strokeColor,
+        fillColor: c.fillColor,
+        fillOpacity: 0.2,
+        weight: 2,
+        radius: c.radius
+      }).addTo(map);
+    });
+
+    var markers = ${safeMarkers};
+    markers.forEach(function(m, idx) {
+      var icon = L.divIcon({
+        className: '',
+        html: '<div class="resq-pin">' + String(m.label).replace(/</g, '&lt;') + '</div>',
+        iconSize: [null, null],
+        iconAnchor: [34, 16]
+      });
+      var mk = L.marker([m.lat, m.lng], { icon: icon }).addTo(map);
+      mk.on('click', function() {
+        window.parent.postMessage({ mapId: '${mapId}', type: 'marker-click', index: idx }, '*');
+      });
+    });
+  </script>
+</body>
+</html>`;
+    }, [mapRegion.latitude, mapRegion.longitude, zoom, markers, circles, scrollEnabled, zoomEnabled, mapId]);
+
+    return (
+      <View
+        {...viewProps}
+        ref={ref}
+        onLayout={onLayout}
+        style={[StyleSheet.absoluteFill, styles.map, style]}
+      >
+        <iframe
+          title="ResQ Map"
+          srcDoc={srcDoc}
+          style={{ border: 0, width: "100%", height: "100%", display: "block" }}
+        />
+      </View>
+    );
+  }
+);
 
 const styles = StyleSheet.create({
   map: { overflow: "hidden", backgroundColor: "#e9eee8" },
-  marker: { position: "absolute", transform: [{ translateX: -28 }, { translateY: -38 }], zIndex: 2 },
-  circle: { position: "absolute", borderRadius: 9999 },
-  attribution: { position: "absolute", right: 6, bottom: 5, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.88)" },
-  attributionText: { color: "#40564a", fontSize: 9 },
 });
 
 RealMapView.displayName = "RealMapView";

@@ -126,7 +126,7 @@ export default function MealDetailReservationScreen({ food, onBack, onNavigate }
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 56,
     flexDirection: "row",

@@ -20,7 +20,7 @@ export default function ReheatingInstructionsScreen({ food, onBack, onNavigate }
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Yêu cầu hâm nóng</Text>
         <View style={{ width: 24 }} />
@@ -28,7 +28,6 @@ export default function ReheatingInstructionsScreen({ food, onBack, onNavigate }
 
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.card}>
-          <Text style={s.badge}>US - C1 - 34</Text>
           <Text style={s.title}>Hướng dẫn hâm nóng an toàn</Text>
           <Text style={s.sub}>{food?.name ? `Hướng dẫn dành cho ${food.name}` : "Đảm bảo chất lượng trước khi dùng"}</Text>
 
@@ -59,7 +58,7 @@ export default function ReheatingInstructionsScreen({ food, onBack, onNavigate }
           </View>
 
           <Pressable style={s.nextBtn} onPress={() => onNavigate("expirationWarning")}>
-            <Text style={s.nextBtnText}>Xem cảnh báo thời gian dùng (Screen 36)</Text>
+            <Text style={s.nextBtnText}>Xem cảnh báo thời gian dùng</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </Pressable>
         </View>
@@ -69,7 +68,7 @@ export default function ReheatingInstructionsScreen({ food, onBack, onNavigate }
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",

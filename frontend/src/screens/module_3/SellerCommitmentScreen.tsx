@@ -20,7 +20,7 @@ export default function SellerCommitmentScreen({ food, onBack, onNavigate }: Pro
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Cam kết của người bán</Text>
         <View style={{ width: 24 }} />
@@ -28,7 +28,6 @@ export default function SellerCommitmentScreen({ food, onBack, onNavigate }: Pro
 
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.card}>
-          <Text style={s.badge}>US - C1 - 38</Text>
           <Text style={s.title}>Tiêu chuẩn dịch vụ & An toàn</Text>
           <Text style={s.sub}>{food?.shop_name ?? "Người bán"} cam kết thực hiện các nguyên tắc sau:</Text>
 
@@ -73,7 +72,7 @@ export default function SellerCommitmentScreen({ food, onBack, onNavigate }: Pro
           </View>
 
           <Pressable style={s.nextBtn} onPress={() => onNavigate("termsComplaintRights")}>
-            <Text style={s.nextBtnText}>Xem điều khoản & quyền lợi (Screen 39)</Text>
+            <Text style={s.nextBtnText}>Xem điều khoản & quyền lợi</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </Pressable>
         </View>
@@ -83,7 +82,7 @@ export default function SellerCommitmentScreen({ food, onBack, onNavigate }: Pro
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",

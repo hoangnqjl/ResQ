@@ -21,7 +21,7 @@ export default function FoodOriginInfoScreen({ food, onBack, onNavigate }: Props
     <View style={s.container}>
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.backBtn} hitSlop={10}>
-          <Ionicons name="arrow-back" size={24} color={colors.ink} />
+          <Ionicons name="chevron-back" size={24} color={colors.ink} />
         </Pressable>
         <Text style={s.headerTitle}>Nguồn gốc món ăn</Text>
         <View style={{ width: 24 }} />
@@ -29,7 +29,6 @@ export default function FoodOriginInfoScreen({ food, onBack, onNavigate }: Props
 
       <ScrollView contentContainerStyle={s.content}>
         <View style={s.card}>
-          <Text style={s.badge}>US - C1 - 37</Text>
           <Text style={s.title}>Hồ sơ cơ sở chế biến & Bếp ăn</Text>
           <Text style={s.sub}>Được chứng thực bởi hệ sinh thái ResQ Food Safety</Text>
 
@@ -67,7 +66,7 @@ export default function FoodOriginInfoScreen({ food, onBack, onNavigate }: Props
           </View>
 
           <Pressable style={s.nextBtn} onPress={() => onNavigate("termsComplaintRights")}>
-            <Text style={s.nextBtnText}>Xem điều khoản & quyền lợi khiếu nại (Screen 39)</Text>
+            <Text style={s.nextBtnText}>Xem điều khoản & quyền lợi khiếu nại</Text>
             <Ionicons name="arrow-forward" size={18} color={colors.white} />
           </Pressable>
         </View>
@@ -77,7 +76,7 @@ export default function FoodOriginInfoScreen({ food, onBack, onNavigate }: Props
 }
 
 const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.canvas },
+  container: { flex: 1, backgroundColor: colors.white },
   header: {
     height: 52,
     flexDirection: "row",
