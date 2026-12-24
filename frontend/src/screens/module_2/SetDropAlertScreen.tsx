@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -206,11 +206,11 @@ export default function SetDropAlertScreen({ userId, onBack }: Props) {
         <Text style={[styles.eyebrow, styles.sectionGap, styles.discountHeading]}>DISCOUNT REQUIREMENT</Text>
         <Pressable onPress={() => { setDiscountsOnly((value) => !value); setFreeOnly(false); }} style={styles.checkRow}>
           <View style={[styles.checkbox, discountsOnly && styles.checkboxSelected]}>{discountsOnly ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}</View>
-          <Text style={styles.checkText}>50% – 70% discounts</Text>
+          <Text style={styles.checkText}>50%–70% discounts</Text>
         </Pressable>
         <Pressable onPress={() => { setFreeOnly((value) => !value); setDiscountsOnly(false); }} style={styles.checkRow}>
           <View style={[styles.checkbox, freeOnly && styles.checkboxSelected]}>{freeOnly ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}</View>
-          <Text style={styles.checkText}>Free food only (0đ)</Text>
+          <Text style={styles.checkText}>Free food only (0₫)</Text>
         </Pressable>
         <Text style={[styles.eyebrow, styles.sectionGap]}>TIME WINDOW</Text>
         <View style={styles.timeGrid}>
@@ -325,3 +325,4 @@ const styles = StyleSheet.create({
   applyButton: { flex: 1.4, height: 49, borderRadius: 26, backgroundColor: communityColors.green, alignItems: "center", justifyContent: "center" },
   applyText: { color: "#fff", fontSize: fontSizes.bodySmall, fontWeight: "600" },
 });
+

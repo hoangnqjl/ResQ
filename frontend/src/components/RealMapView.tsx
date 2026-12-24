@@ -12,6 +12,7 @@ export type MapViewProps = ViewProps & {
   initialRegion?: Region;
   region?: Region;
   showsUserLocation?: boolean;
+  userLocation?: { latitude: number; longitude: number };
   showsMyLocationButton?: boolean;
   showsCompass?: boolean;
   scrollEnabled?: boolean;
@@ -104,7 +105,7 @@ function collectMapItems(children: React.ReactNode) {
 }
 
 export const RealMapView = forwardRef<any, MapViewProps>(
-  ({ style, children, initialRegion, region, scrollEnabled = true, zoomEnabled = true, onLayout, ...viewProps }, ref) => {
+  ({ style, children, initialRegion, region, showsUserLocation = false, userLocation, scrollEnabled = true, zoomEnabled = true, onLayout, ...viewProps }, ref) => {
     const mapRegion = region ?? initialRegion ?? DEFAULT_REGION;
     const { markers, circles } = useMemo(() => collectMapItems(children), [children]);
     const handlersRef = useRef<Array<(() => void) | undefined>>([]);
@@ -131,6 +132,9 @@ export const RealMapView = forwardRef<any, MapViewProps>(
     const srcDoc = useMemo(() => {
       const safeMarkers = JSON.stringify(markers.map(({ lat, lng, label }) => ({ lat, lng, label })));
       const safeCircles = JSON.stringify(circles);
+      const currentLocation = showsUserLocation && userLocation
+        ? JSON.stringify([userLocation.latitude, userLocation.longitude])
+        : "null";
       return `<!DOCTYPE html>
 <html>
 <head>
@@ -175,6 +179,24 @@ export const RealMapView = forwardRef<any, MapViewProps>(
       attribution: '© OpenStreetMap'
     }).addTo(map);
 
+    var currentLocation = ${currentLocation};
+    if (currentLocation) {
+      L.circle(currentLocation, {
+        color: '#176b49',
+        fillColor: '#2b9d6a',
+        fillOpacity: 0.12,
+        weight: 1,
+        radius: 80
+      }).addTo(map);
+      L.circleMarker(currentLocation, {
+        radius: 8,
+        color: '#ffffff',
+        weight: 3,
+        fillColor: '#176b49',
+        fillOpacity: 1
+      }).addTo(map);
+    }
+
     var circles = ${safeCircles};
     circles.forEach(function(c) {
       L.circle([c.lat, c.lng], {
@@ -202,7 +224,7 @@ export const RealMapView = forwardRef<any, MapViewProps>(
   </script>
 </body>
 </html>`;
-    }, [mapRegion.latitude, mapRegion.longitude, zoom, markers, circles, scrollEnabled, zoomEnabled, mapId]);
+    }, [mapRegion.latitude, mapRegion.longitude, zoom, markers, circles, scrollEnabled, zoomEnabled, mapId, showsUserLocation, userLocation?.latitude, userLocation?.longitude]);
 
     return (
       <View

@@ -51,6 +51,10 @@ export type DropAlert = {
 export type GlobalDropAlertSettings = {
   instantPush: boolean;
   vibrateEmergencyDrops: boolean;
+  freeAlerts: boolean;
+  quietHours: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
   pushNotifications?: boolean;
   emailAlerts?: boolean;
   soundAlerts?: boolean;
@@ -141,8 +145,9 @@ export async function toggleFavoriteFood(userId: string, foodId: string) {
   });
 }
 
-export async function getSavedShops(userId: string, _options: { includeDesignSamples?: boolean } = {}): Promise<SavedShop[]> {
+export async function getSavedShops(userId: string, options: { includeDesignSamples?: boolean } = {}): Promise<SavedShop[]> {
   const params = new URLSearchParams({ userId });
+  if (options.includeDesignSamples) params.set("includeDesignSamples", "true");
   const res = await requestJson<{ items: SavedShop[] }>(`/api/favorite-shops?${params.toString()}`);
   return res.items ?? [];
 }
@@ -170,7 +175,13 @@ export async function updateSearchDropAlert(userId: string, alertId: string, ena
   });
 }
 
-export async function saveNotificationRadius(userId: string, radiusKm: number) {
+export async function getNotificationPreferences(userId: string) {
+  return requestJson<{ notification_radius_km: number | string; quiet_start: string; quiet_end: string }>(
+    `/api/users/${encodeURIComponent(userId)}/preferences`,
+  );
+}
+
+export async function saveNotificationRadius(userId: string, radiusKm: number, quietHours?: boolean) {
   const current = await requestJson<{ quiet_start: string; quiet_end: string }>(
     `/api/users/${encodeURIComponent(userId)}/preferences`,
   );
@@ -181,11 +192,34 @@ export async function saveNotificationRadius(userId: string, radiusKm: number) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         notification_radius_km: radiusKm,
-        quiet_start: current.quiet_start.slice(0, 5),
-        quiet_end: current.quiet_end.slice(0, 5),
+        quiet_start: quietHours === undefined ? current.quiet_start.slice(0, 5) : quietHours ? "22:00" : "00:00",
+        quiet_end: quietHours === undefined ? current.quiet_end.slice(0, 5) : quietHours ? "06:00" : "00:00",
       }),
     },
   );
+}
+
+export async function saveNotificationSettings(
+  userId: string,
+  settings: {
+    radius: number;
+    freeAlerts: boolean;
+    quietHours: boolean;
+    latitude: number | null;
+    longitude: number | null;
+  },
+) {
+  const current = await getGlobalDropAlertSettings(userId);
+  await Promise.all([
+    saveNotificationRadius(userId, settings.radius, settings.quietHours),
+    saveGlobalDropAlertSettings(userId, {
+      ...current,
+      freeAlerts: settings.freeAlerts,
+      quietHours: settings.quietHours,
+      latitude: settings.latitude,
+      longitude: settings.longitude,
+    }),
+  ]);
 }
 
 export async function reserveCommunityFood(foodItemId: string, buyerId: string) {

@@ -17,6 +17,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import * as Location from "expo-location";
 import { getCommunityFoods, reserveCommunityFood, type CommunityFood } from "../../services/communityApi";
 import { heatmapMapPhoto } from "../../data/designPhotos";
 
@@ -151,6 +152,7 @@ export default function HeatmapScreen({ userId, activeTab, onTabChange, onOpenSh
   const insets = useSafeAreaInsets();
   const mapRef = useRef<any>(null);
   const [foods, setFoods] = useState<CommunityFood[]>([]);
+  const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [screen, setScreen] = useState<Screen>("map");
@@ -168,6 +170,38 @@ export default function HeatmapScreen({ userId, activeTab, onTabChange, onOpenSh
   const [selectedTime, setSelectedTime] = useState(3);
   const [timeFilterEnabled, setTimeFilterEnabled] = useState(false);
   const [timelineWidth, setTimelineWidth] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (permission.status !== "granted") {
+          if (active) {
+            Alert.alert("Location permission", "Allow location access to center the map on your current position.");
+          }
+          return;
+        }
+        const position = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        if (active) {
+          setUserLocation({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          });
+        }
+      } catch (reason) {
+        if (active) {
+          Alert.alert(
+            "Current location unavailable",
+            reason instanceof Error ? reason.message : "Could not read the phone's location."
+          );
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -233,6 +267,14 @@ export default function HeatmapScreen({ userId, activeTab, onTabChange, onOpenSh
   }, [foods, foodOrRestaurant, foodType, foodTypeEnabled, search, selectedTime, timeFilterEnabled]);
 
   const initialRegion = useMemo<Region>(() => {
+    if (userLocation) {
+      return {
+        latitude: userLocation.latitude,
+        longitude: userLocation.longitude,
+        latitudeDelta: 0.05,
+        longitudeDelta: 0.05,
+      };
+    }
     const withCoords = clusters.filter((c) => c.latitude != null && c.longitude != null);
     if (withCoords.length > 0) {
       const lats = withCoords.map((c) => c.latitude as number);
@@ -254,7 +296,7 @@ export default function HeatmapScreen({ userId, activeTab, onTabChange, onOpenSh
       latitudeDelta: 0.05,
       longitudeDelta: 0.05,
     };
-  }, [clusters]);
+  }, [clusters, userLocation]);
 
   const selectedCluster = clusters.find((cluster) => cluster.id === selectedShopId) ?? null;
   const selectedPinNumber = selectedCluster
@@ -451,6 +493,7 @@ export default function HeatmapScreen({ userId, activeTab, onTabChange, onOpenSh
         style={StyleSheet.absoluteFill}
         initialRegion={initialRegion}
         showsUserLocation
+        userLocation={userLocation ?? undefined}
         showsMyLocationButton={false}
         showsCompass={false}
       >
@@ -507,7 +550,12 @@ export default function HeatmapScreen({ userId, activeTab, onTabChange, onOpenSh
           ) : null}
           {selectedCluster ? (
             <View style={styles.pinPopover}>
-              <Text style={styles.pinPopoverTitle}>Pin {selectedPinNumber} information</Text>
+              <View style={styles.pinPopoverHeader}>
+                <Text style={styles.pinPopoverTitle}>Pin {selectedPinNumber} information</Text>
+                <Pressable onPress={() => setSelectedShopId(null)} style={styles.pinPopoverClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close pin information">
+                  <Ionicons name="close" size={17} color={ink} />
+                </Pressable>
+              </View>
               <Text style={styles.pinPopoverLine}>Near you</Text>
               <Text style={styles.pinPopoverLine}>12 min delivery</Text>
               <Text style={styles.pinPopoverLine}>Vegetarian food</Text>
@@ -639,7 +687,9 @@ const styles = StyleSheet.create({
   mapEmptyTitle: { color: ink, fontSize: 14, fontWeight: "600" },
   mapEmptyText: { color: muted, fontSize: 12, marginTop: 4 },
   pinPopover: { position: "absolute", zIndex: 5, top: 108, left: 20, right: 20, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: glassBorder, backgroundColor: glassBg, shadowColor: "#213b2d", shadowOpacity: 0.16, shadowRadius: 12, elevation: 6, ...glassWeb },
-  pinPopoverTitle: { color: ink, fontSize: 12, fontWeight: "600", marginBottom: 7 },
+  pinPopoverHeader: { minHeight: 26, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 7 },
+  pinPopoverTitle: { color: ink, fontSize: 12, fontWeight: "600" },
+  pinPopoverClose: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.72)" },
   pinPopoverLine: { color: muted, fontSize: 12, marginBottom: 6 },
   pinPopoverActions: { flexDirection: "row", gap: 5, marginTop: 4 },
   viewButton: { height: 28, flex: 1, borderWidth: 1, borderColor: line, borderRadius: 16, alignItems: "center", justifyContent: "center" },

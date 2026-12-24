@@ -50,6 +50,16 @@ try {
   const existingFoodColumns = new Set(
     (foodColumns as Array<{ COLUMN_NAME: string }>).map((column) => column.COLUMN_NAME),
   );
+  const [userColumnRows] = await pool.query(
+    `SELECT COLUMN_NAME FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'`,
+  );
+  const existingUserColumns = new Set(
+    (userColumnRows as Array<{ COLUMN_NAME: string }>).map((column) => column.COLUMN_NAME),
+  );
+  if (!existingUserColumns.has("address")) {
+    await pool.query("ALTER TABLE users ADD COLUMN address VARCHAR(500) NULL AFTER phone");
+  }
   const foodMigrations: Array<[string, string]> = [
     ["storage_type", "ENUM('refrigerated','room_temperature','freezer') NOT NULL DEFAULT 'room_temperature'"],
     ["label_image_url", "TEXT NULL"],

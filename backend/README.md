@@ -1,6 +1,6 @@
 # ResQ backend (MySQL)
 
-The API uses MySQL. It reads `.env` in this directory, or falls back to `../.env` at the project root. In PowerShell, create the local config with `Copy-Item .env.example .env`, then edit `.env` and set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`. `.env.example` is only a template and is not loaded as configuration. `DB_USER` and `DB_PASSWORD` must match an account that exists on your MySQL server. That account needs permission to create the database and tables the first time the schema is applied.
+The API uses MySQL. It reads `.env` in this directory, or falls back to `../.env` at the project root. In PowerShell, create the local config with `Copy-Item .env.example .env`, then edit `.env` and set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`. Set `API_GEMINI_KEY` in this same backend-only file to enable the food chatbot. Keep the key out of the frontend and never use an `EXPO_PUBLIC_` variable for it. `.env.example` is only a template and is not loaded as configuration. `DB_USER` and `DB_PASSWORD` must match an account that exists on your MySQL server. That account needs permission to create the database and tables the first time the schema is applied.
 
 From this directory, run:
 

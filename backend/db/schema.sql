@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS users (
   full_name VARCHAR(255) NOT NULL,
   email VARCHAR(255) UNIQUE,
   phone VARCHAR(40) UNIQUE,
+  address VARCHAR(500),
   role ENUM('buyer','seller','admin') NOT NULL DEFAULT 'buyer',
   is_incognito BOOLEAN NOT NULL DEFAULT FALSE,
   dietary_preferences JSON NOT NULL,

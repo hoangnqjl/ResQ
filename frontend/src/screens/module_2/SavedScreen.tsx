@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -12,6 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { CommunityFilterIcon, CommunityHeader, communityColors } from "../../components/CommunityLayout";
 import { BottomNavBar } from "../../components/BottomNavBar";
+import { BlurContentTarget } from "../../components/BlurSurface";
 import { FallbackPhoto } from "../../components/FallbackPhoto";
 import { cornerKitchenPhoto, foodPhoto } from "../../data/designPhotos";
 import {
@@ -72,6 +73,7 @@ function SavedPhoto({ uri, name, shop, style }: { uri?: string; name: string; sh
 }
 
 export default function SavedScreen({ userId, onOpenMenu, onOpenFood, onOpenShop, onTabChange }: Props) {
+  const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const [collection, setCollection] = useState<Collection>("Food");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -161,6 +163,7 @@ export default function SavedScreen({ userId, onOpenMenu, onOpenFood, onOpenShop
 
   return (
     <View style={styles.root}>
+      <BlurContentTarget targetRef={blurTargetRef} style={{ flex: 1 }}>
       <View style={styles.top}>
         <Pressable onPress={onOpenMenu} style={styles.roundButton} accessibilityLabel="Profile and menu">
           <Ionicons name="person-outline" size={20} color={communityColors.ink} />
@@ -271,7 +274,8 @@ export default function SavedScreen({ userId, onOpenMenu, onOpenFood, onOpenShop
           {collection === "Shop" && !filteredShops.length && !previewShops.length ? <EmptySaved collection="shop" /> : null}
         </ScrollView>
       )}
-      <BottomNavBar activeTab="Saved" onTabChange={onTabChange} />
+      </BlurContentTarget>
+      <BottomNavBar activeTab="Saved" onTabChange={onTabChange} floating blurTarget={blurTargetRef} />
     </View>
   );
 }

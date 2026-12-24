@@ -1,6 +1,7 @@
 import { BottomNavBar } from "../../components/BottomNavBar";
+import { BlurContentTarget } from "../../components/BlurSurface";
 import { fontSizes } from "../../theme";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -193,6 +194,7 @@ export default function ExploreScreen({
   onOpenSettings,
   onOpenSharing,
 }: Props) {
+  const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const [mode, setMode] = useState<Mode>("explore");
   const [query, setQuery] = useState("");
   const [submittedQuery, setSubmittedQuery] = useState("");
@@ -395,6 +397,7 @@ export default function ExploreScreen({
 
   return (
     <View style={styles.root}>
+      <BlurContentTarget targetRef={blurTargetRef} style={{ flex: 1 }}>
       <View style={styles.header}>
         <BackCircle onPress={() => {
           if (mode === "results") setMode("explore");
@@ -591,9 +594,10 @@ export default function ExploreScreen({
               </>
             )}
           </ScrollView>
-          {mode === "explore" && <BottomNavBar activeTab={activeTab} onTabChange={onTabChange} />}
         </>
       )}
+      </BlurContentTarget>
+      {mode === "explore" && <BottomNavBar activeTab={activeTab} onTabChange={onTabChange} floating blurTarget={blurTargetRef} />}
     </View>
   );
 }

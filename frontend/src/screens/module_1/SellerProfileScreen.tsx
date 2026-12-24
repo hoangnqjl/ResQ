@@ -1,4 +1,4 @@
-import {
+﻿import {
   Image,
   Pressable,
   ScrollView,
@@ -8,19 +8,30 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fontSizes } from "../../theme";
-import { cornerKitchenOwnerPhoto } from "../../data/designPhotos";
 
 type Props = {
-  storeName?: string;
-  storeAddress?: string;
+  storeName?: string | null;
+  storeAddress?: string | null;
+  imageUrl?: string;
+  mealsRescued?: number;
+  recoveredRevenue?: number;
+  verified?: boolean;
+  certificateUploaded?: boolean;
+  locationConfirmed?: boolean;
   onBack?: () => void;
   onEditStore?: () => void;
   onItemPress?: (itemKey: string) => void;
 };
 
 export default function SellerProfileScreen({
-  storeName = "The Corner Kitchen",
-  storeAddress = "Tổ 1, Phường Ngũ Hành Sơn, Đà Nẵng",
+  storeName,
+  storeAddress,
+  imageUrl,
+  mealsRescued = 0,
+  recoveredRevenue = 0,
+  verified = false,
+  certificateUploaded = false,
+  locationConfirmed = false,
   onBack,
   onEditStore,
   onItemPress,
@@ -41,10 +52,7 @@ export default function SellerProfileScreen({
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
         {/* Store Top Row: Avatar & Edit store button */}
         <View style={s.storeTopRow}>
-          <Image
-            source={cornerKitchenOwnerPhoto}
-            style={s.avatarImage}
-          />
+          {imageUrl ? <Image source={{ uri: imageUrl }} style={s.avatarImage} /> : <View style={s.avatarFallback}><Ionicons name="storefront-outline" size={28} color={colors.primary} /></View>}
 
           <Pressable onPress={onEditStore} style={s.editStoreButton}>
             <Ionicons name="pencil-outline" size={13} color={colors.ink} />
@@ -54,16 +62,14 @@ export default function SellerProfileScreen({
 
         {/* Store Name & Verification Badge */}
         <View style={s.storeTitleRow}>
-          <Text style={s.storeName}>{storeName}</Text>
-          <View style={s.verifiedBadge}>
-            <Ionicons name="checkmark" size={11} color="#ffffff" />
-          </View>
+          <Text style={s.storeName}>{storeName || "No store profile found"}</Text>
+          {verified && <View style={s.verifiedBadge}><Ionicons name="checkmark" size={11} color="#ffffff" /></View>}
         </View>
 
         {/* Address */}
         <Pressable onPress={() => onItemPress?.("location")} style={s.addressRow}>
           <Ionicons name="location-outline" size={14} color={colors.muted} />
-          <Text style={s.addressText}>{storeAddress}</Text>
+          <Text style={s.addressText}>{storeAddress || "No store address set"}</Text>
         </Pressable>
 
         {/* 2 Stats Cards */}
@@ -75,12 +81,8 @@ export default function SellerProfileScreen({
               <Ionicons name="leaf-outline" size={15} color="#ffffff" />
             </View>
             <View style={s.cardBottomLine}>
-              <Text style={s.greenCardValue} numberOfLines={1} adjustsFontSizeToFit>
-                18
-              </Text>
-              <Text style={s.greenCardTrend} numberOfLines={1}>
-                ↑ 12%
-              </Text>
+              <Text style={s.greenCardValue} numberOfLines={1} adjustsFontSizeToFit>{mealsRescued.toLocaleString("vi-VN")}</Text>
+              <Text style={s.greenCardTrend} numberOfLines={1}>portions</Text>
             </View>
           </View>
 
@@ -91,12 +93,8 @@ export default function SellerProfileScreen({
               <Ionicons name="information-circle-outline" size={16} color="#9aa79e" />
             </View>
             <View style={s.cardBottomLine}>
-              <Text style={s.whiteCardValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                $142.50
-              </Text>
-              <Text style={s.whiteCardTrend} numberOfLines={1}>
-                ↑ 14%
-              </Text>
+              <Text style={s.whiteCardValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{`${Math.round(recoveredRevenue).toLocaleString("vi-VN")}₫`}</Text>
+              <Text style={s.whiteCardTrend} numberOfLines={1}>completed sales</Text>
             </View>
           </View>
         </View>
@@ -115,9 +113,7 @@ export default function SellerProfileScreen({
                 <Ionicons name="document-text-outline" size={19} color={colors.primary} />
               </View>
               <Text style={s.verifyItemTitle}>Food safety certificate</Text>
-              <View style={s.approvedBadge}>
-                <Text style={s.approvedText}>✓ Approved</Text>
-              </View>
+              <View style={certificateUploaded ? s.approvedBadge : s.pendingBadge}><Text style={certificateUploaded ? s.approvedText : s.pendingText}>{certificateUploaded ? "Uploaded" : "Not uploaded"}</Text></View>
               <Ionicons name="chevron-forward" size={16} color="#9aa79e" style={s.chevron} />
             </Pressable>
 
@@ -132,9 +128,7 @@ export default function SellerProfileScreen({
                 <Ionicons name="location-outline" size={19} color={colors.primary} />
               </View>
               <Text style={s.verifyItemTitle}>Store location</Text>
-              <View style={s.approvedBadge}>
-                <Text style={s.approvedText}>✓ Confirmed</Text>
-              </View>
+              <View style={locationConfirmed ? s.approvedBadge : s.pendingBadge}><Text style={locationConfirmed ? s.approvedText : s.pendingText}>{locationConfirmed ? "Confirmed" : "Not set"}</Text></View>
               <Ionicons name="chevron-forward" size={16} color="#9aa79e" style={s.chevron} />
             </Pressable>
 
@@ -149,9 +143,7 @@ export default function SellerProfileScreen({
                 <Ionicons name="shield-checkmark-outline" size={19} color={colors.primary} />
               </View>
               <Text style={s.verifyItemTitle}>Trust badge</Text>
-              <View style={s.pendingBadge}>
-                <Text style={s.pendingText}>⏱ Pending</Text>
-              </View>
+              <View style={verified ? s.approvedBadge : s.pendingBadge}><Text style={verified ? s.approvedText : s.pendingText}>{verified ? "Verified" : "Pending"}</Text></View>
               <Ionicons name="chevron-forward" size={16} color="#9aa79e" style={s.chevron} />
             </Pressable>
 
@@ -166,7 +158,7 @@ export default function SellerProfileScreen({
                 <Ionicons name="time-outline" size={19} color={colors.primary} />
               </View>
               <Text style={s.verifyItemTitle}>Operating hours</Text>
-              <Text style={s.hoursText}>10:00–21:00</Text>
+              <Text style={s.hoursText}>Not set</Text>
               <Ionicons name="chevron-forward" size={16} color="#9aa79e" style={s.chevron} />
             </Pressable>
           </View>
@@ -231,6 +223,14 @@ const s = StyleSheet.create({
     height: 68,
     borderRadius: 34,
     backgroundColor: "#eaf3ea",
+  },
+  avatarFallback: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: "#eaf3ea",
+    alignItems: "center",
+    justifyContent: "center",
   },
   editStoreButton: {
     flexDirection: "row",
@@ -421,3 +421,5 @@ const s = StyleSheet.create({
     marginRight: 14,
   },
 });
+
+

@@ -11,7 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { CommunityHeader, communityColors } from "../../components/CommunityLayout";
 import { fontSizes } from "../../theme";
 import { FallbackPhoto } from "../../components/FallbackPhoto";
-import { dropAlertFoodPhoto, foodPhoto } from "../../data/designPhotos";
+import { foodPhoto } from "../../data/designPhotos";
 import {
   getCommunityFoods,
   getSearchDropAlerts,
@@ -26,7 +26,7 @@ import type { Food } from "./HomeScreen";
 
 type Props = { userId: string; onBack: () => void; onManage: () => void; onOpenFood: (food: Food) => void };
 type FeedFilter = "All" | "Food drops" | "Updates";
-type FeedItem = { key: string; shopName: string; food: CommunityFood; isDesignSample?: boolean };
+type FeedItem = { key: string; food: CommunityFood };
 
 function toFood(food: CommunityFood): Food {
   return {
@@ -91,7 +91,6 @@ function isWithinAlertPreferences(food: CommunityFood, alert: SearchDropAlert) {
 export default function MyDropAlertScreen({ userId, onBack, onManage, onOpenFood }: Props) {
   const [filter, setFilter] = useState<FeedFilter>("All");
   const [foods, setFoods] = useState<CommunityFood[]>([]);
-  const [designFoods, setDesignFoods] = useState<CommunityFood[]>([]);
   const [shopAlerts, setShopAlerts] = useState<DropAlert[]>([]);
   const [searchAlerts, setSearchAlerts] = useState<SearchDropAlert[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,16 +100,14 @@ export default function MyDropAlertScreen({ userId, onBack, onManage, onOpenFood
     setLoading(true);
     setError("");
     try {
-      const [listings, subscribed, searches, designListings] = await Promise.all([
+      const [listings, subscribed, searches] = await Promise.all([
         getCommunityFoods(),
         getShopDropAlerts(userId),
         getSearchDropAlerts(userId),
-        getCommunityFoods(undefined, { includeDropAlertDesignSamples: true }),
       ]);
       setFoods(listings);
       setShopAlerts(subscribed);
       setSearchAlerts(searches);
-      setDesignFoods(designListings);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load your Drop-alert feed.");
     } finally {
@@ -133,21 +130,10 @@ export default function MyDropAlertScreen({ userId, onBack, onManage, onOpenFood
       );
       const alert = shopAlert ?? searchAlert;
       if (!alert) return [];
-      return [{
-        key: `${food.id}-${alert.id}`,
-        shopName: food.shop_name,
-        food,
-      }];
+      return [{ key: `${food.id}-${alert.id}`, food }];
     });
-    if (matches.length) return matches;
-    const sample = designFoods[0];
-    return sample ? [{
-      key: `design-${sample.id}`,
-      shopName: "The Corner Kitchen",
-      food: sample,
-      isDesignSample: true,
-    }] : [];
-  }, [foods, shopAlerts, searchAlerts, designFoods]);
+    return matches;
+  }, [foods, shopAlerts, searchAlerts]);
 
   const filtered = filter === "Updates" ? [] : feed;
 
@@ -174,35 +160,31 @@ export default function MyDropAlertScreen({ userId, onBack, onManage, onOpenFood
             const discount = Number(item.food.original_price) > 0
               ? Math.max(0, Math.round((1 - Number(item.food.current_price) / Number(item.food.original_price)) * 100))
               : 0;
-            const price = Number(item.food.current_price) === 0 ? "0đ" : `${Number(item.food.current_price).toLocaleString("vi-VN")}₫`;
+            const price = Number(item.food.current_price) === 0 ? "0₫" : `${Number(item.food.current_price).toLocaleString("vi-VN")}₫`;
             return (
               <View key={item.key} style={styles.liveCard}>
-                <View style={styles.liveEyebrow}><View style={styles.liveDot} /><Text style={styles.liveText}>{item.isDesignSample ? "LIVE DROP · JUST NOW" : "ACTIVE LISTING · MATCHED ALERT"}</Text></View>
+                <View style={styles.liveEyebrow}><View style={styles.liveDot} /><Text style={styles.liveText}>ACTIVE LISTING · MATCHED ALERT</Text></View>
                 <View style={styles.shopRow}>
                   <View style={styles.shopImageWrap}>
-                    <FallbackPhoto uri={image} fallback={dropAlertFoodPhoto} style={styles.shopImage} />
+                    <FallbackPhoto uri={image} fallback={foodPhoto(item.food.name)} style={styles.shopImage} />
                   </View>
                   <View style={styles.shopCopy}>
-                    <Text numberOfLines={1} style={styles.shopName}>{item.shopName}</Text>
-                    <Text numberOfLines={1} style={styles.shopAddress}>{item.isDesignSample ? "1.2 km away" : item.food.address}</Text>
+                    <Text numberOfLines={1} style={styles.shopName}>{item.food.shop_name}</Text>
+                    <Text numberOfLines={1} style={styles.shopAddress}>{item.food.address}</Text>
                   </View>
                   <Ionicons name="notifications-outline" size={22} color="#c54e4b" />
                 </View>
-                <Text style={styles.liveTitle}>End-of-day food drop is live!</Text>
-                <Text style={styles.description}>
-                  {item.isDesignSample
-                    ? "Save 60% on today's remaining meals. Limited portions available until 9:00 PM."
-                    : `${discount > 0 ? `Save ${discount}% on today's remaining meals.` : "Today's remaining meals are available now."} ${item.food.quantity_available} portion${item.food.quantity_available === 1 ? "" : "s"} available${item.food.pickup_ends_at ? ` until ${new Date(item.food.pickup_ends_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.` : "."}`}
-                </Text>
+                <Text style={styles.liveTitle}>Matching food listing</Text>
+                <Text style={styles.description}>{`${discount > 0 ? `Save ${discount}% on this listing.` : "This listing is available now."} ${item.food.quantity_available} portion${item.food.quantity_available === 1 ? "" : "s"} available${item.food.pickup_ends_at ? ` until ${new Date(item.food.pickup_ends_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.` : "."}`}</Text>
                 <View style={styles.foodRow}>
                   <View style={styles.foodImageWrap}>
                     <FallbackPhoto uri={image} fallback={foodPhoto(item.food.name)} style={styles.foodImage} />
                   </View>
                   <View style={styles.foodCopy}>
                     <Text numberOfLines={1} style={styles.foodName}>{item.food.name}</Text>
-                    <Text style={styles.foodMeta}>{item.isDesignSample ? "2–3 items · Pick up tonight" : `${item.food.quantity_available} left · Pick up today`}</Text>
+                    <Text style={styles.foodMeta}>{`${item.food.quantity_available} left · Pick up today`}</Text>
                   </View>
-                  <Text style={styles.price}>{item.isDesignSample ? "$3.20" : price}</Text>
+                  <Text style={styles.price}>{price}</Text>
                 </View>
                 <Pressable onPress={() => onOpenFood(toFood(item.food))} style={styles.viewButton}>
                   <Text style={styles.viewText}>View &amp; reserve</Text>
@@ -210,19 +192,11 @@ export default function MyDropAlertScreen({ userId, onBack, onManage, onOpenFood
               </View>
             );
           })}
-          {filter !== "Food drops" ? (
-            <View style={styles.earlierSection}>
-              <Text style={styles.earlierTitle}>Earlier</Text>
-              <View style={styles.earlierCard}>
-                <View style={styles.earlierIcon}>
-                  <Ionicons name="notifications-outline" size={20} color="#c54e4b" />
-                </View>
-                <View style={styles.earlierCopy}>
-                  <Text style={styles.earlierShop}>Morning Brew Cafe</Text>
-                  <Text style={styles.earlierDescription}>A new 50% off bag was added · 2h ago</Text>
-                </View>
-                <View style={styles.earlierDot} />
-              </View>
+          {filter === "Updates" ? (
+            <View style={styles.empty}>
+              <Ionicons name="notifications-outline" size={31} color={communityColors.green} />
+              <Text style={styles.emptyTitle}>No updates yet</Text>
+              <Text style={styles.emptyDescription}>Notification history will appear here when it is available.</Text>
             </View>
           ) : null}
           {filter !== "Updates" && !feed.length ? (
@@ -308,3 +282,4 @@ const styles = StyleSheet.create({
   manageButton: { position: "absolute", bottom: 10, left: 18, right: 18, height: 48, borderRadius: 30, backgroundColor: communityColors.green, alignItems: "center", justifyContent: "center" },
   manageText: { color: "#fff", fontSize: fontSizes.bodyMedium, fontWeight: "600" },
 });
+

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import {
+  ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -9,18 +11,25 @@ import {
   TextInput,
   View,
 } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
 import { Ionicons } from "@expo/vector-icons";
+import { API_URL } from "../../api";
 import { colors, fontSizes } from "../../theme";
 
+type SelectedImage = {
+  uri: string;
+  name: string;
+  size: string;
+  mimeType: string;
+  webFile?: File;
+};
+
 type Props = {
-  initialFile?: {
-    name: string;
-    size: string;
-  };
   initialCertNo?: string;
   initialExpiryDate?: string;
   onBack: () => void;
   onSubmit: (data: {
+    url: string;
     fileName: string;
     fileSize: string;
     certNo: string;
@@ -28,48 +37,144 @@ type Props = {
   }) => Promise<void> | void;
 };
 
+function formatFileSize(bytes?: number | null): string {
+  if (!bytes || bytes <= 0) return "Image";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatDateInput(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+function isValidExpiryDate(value: string): boolean {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+  if (!match) return false;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 2000 || year > 2100) {
+    return false;
+  }
+  const date = new Date(year, month - 1, day);
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  );
+}
+
 export default function CertificateScreen({
-  initialFile = { name: "ATVSTP_cert.pdf", size: "1.2 MB" },
-  initialCertNo = "ATVSTP-2026-0457",
-  initialExpiryDate = "31 Dec 2027",
+  initialCertNo = "",
+  initialExpiryDate = "",
   onBack,
   onSubmit,
 }: Props) {
-  const [file, setFile] = useState<{ name: string; size: string } | null>(
-    initialFile
-  );
+  const [file, setFile] = useState<SelectedImage | null>(null);
   const [certNo, setCertNo] = useState(initialCertNo);
   const [expiryDate, setExpiryDate] = useState(initialExpiryDate);
   const [submitting, setSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const handlePickFile = () => {
-    // Demo attach / pick file
-    setFile({
-      name: "ATVSTP_cert.pdf",
-      size: "1.2 MB",
-    });
-    setSubmittedSuccess(false);
+  const handlePickFile = async () => {
+    setErrorMessage("");
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["image/jpeg", "image/png", "image/webp"],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      const mimeType = asset.mimeType || "image/jpeg";
+      if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+        setErrorMessage("Please select a JPG, PNG, or WebP image.");
+        return;
+      }
+      setFile({
+        uri: asset.uri,
+        name: asset.name || "certificate.jpg",
+        size: formatFileSize(asset.size),
+        mimeType,
+        webFile: (asset as { file?: File }).file,
+      });
+      setSubmittedSuccess(false);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Could not open image picker."
+      );
+    }
   };
 
   const handleRemoveFile = () => {
     setFile(null);
+    setErrorMessage("");
     setSubmittedSuccess(false);
+  };
+
+  const uploadCertificateImage = async (selected: SelectedImage): Promise<string> => {
+    const fileRes = await fetch(selected.uri);
+    const blob = await fileRes.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === "string") resolve(reader.result);
+        else reject(new Error("Could not read selected image."));
+      };
+      reader.onerror = () => reject(new Error("Could not read selected image."));
+      reader.readAsDataURL(blob);
+    });
+
+    const response = await fetch(`${API_URL}/api/uploads`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        dataUrl,
+        fileName: selected.name,
+        mimeType: selected.mimeType,
+      }),
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      url?: string;
+      error?: string;
+    };
+    if (!response.ok || !data.url) {
+      throw new Error(data.error || "Unable to upload certificate image.");
+    }
+    return data.url;
   };
 
   const handleSubmit = async () => {
     if (submitting) return;
+    if (!file) {
+      setErrorMessage("Please choose a certificate image first.");
+      return;
+    }
+    if (expiryDate.trim() && !isValidExpiryDate(expiryDate)) {
+      setErrorMessage("Expiry date must be in DD/MM/YYYY format.");
+      return;
+    }
+    setErrorMessage("");
     setSubmitting(true);
     try {
+      const url = await uploadCertificateImage(file);
       await onSubmit({
-        fileName: file?.name ?? "ATVSTP_cert.pdf",
-        fileSize: file?.size ?? "1.2 MB",
+        url,
+        fileName: file.name,
+        fileSize: file.size,
         certNo: certNo.trim(),
         expiryDate: expiryDate.trim(),
       });
       setSubmittedSuccess(true);
-    } catch {
-      // Keep on screen if error
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to submit certificate."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -78,18 +183,14 @@ export default function CertificateScreen({
   return (
     <KeyboardAvoidingView
       style={s.root}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      {/* Top Header - Seamless without bottom border */}
       <View style={s.header}>
         <Pressable onPress={onBack} style={s.roundButton} hitSlop={8}>
           <Text style={s.backIcon}>‹</Text>
         </Pressable>
-        {/* Spelling exactly as in mockup */}
-        <Text style={s.headerTitle}>Cetificate</Text>
-        <Pressable style={s.roundButton} hitSlop={8}>
-          <Text style={s.moreIcon}>···</Text>
-        </Pressable>
+        <Text style={s.headerTitle}>Certificate</Text>
+        <View style={s.headerSpacer} />
       </View>
 
       <ScrollView
@@ -97,21 +198,29 @@ export default function CertificateScreen({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Upload Box / Dropzone */}
-        <Pressable onPress={handlePickFile} style={s.uploadBox}>
-          {/* Upload Tray Icon */}
-          <View style={s.uploadIconWrap}>
-            <Ionicons name="arrow-up" size={19} color={colors.ink} />
-            <View style={s.uploadTrayLine} />
-          </View>
-          <Text style={s.uploadTitle}>Upload certificate</Text>
-          <Text style={s.uploadSubtitle}>PDF or JPG, max 5 MB</Text>
+        <Pressable onPress={() => void handlePickFile()} style={s.uploadBox}>
+          {file ? (
+            <Image
+              source={{ uri: file.uri }}
+              style={s.previewImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <>
+              <View style={s.uploadIconWrap}>
+                <Ionicons name="image-outline" size={26} color={colors.ink} />
+              </View>
+              <Text style={s.uploadTitle}>Upload certificate image</Text>
+              <Text style={s.uploadSubtitle}>JPG, PNG, or WebP, max 6 MB</Text>
+            </>
+          )}
         </Pressable>
 
-        {/* Uploaded File Pill Card */}
         {file && (
           <View style={s.fileCard}>
-            <Text style={s.fileName}>{file.name}</Text>
+            <Text numberOfLines={1} style={s.fileName}>
+              {file.name}
+            </Text>
             <View style={s.fileMetaCol}>
               <Text style={s.fileSize}>{file.size}</Text>
               <Pressable onPress={handleRemoveFile} hitSlop={8}>
@@ -121,7 +230,6 @@ export default function CertificateScreen({
           </View>
         )}
 
-        {/* Certificate No. Input Field */}
         <View style={s.fieldGroup}>
           <Text style={s.fieldLabel}>Certificate no.</Text>
           <TextInput
@@ -131,29 +239,34 @@ export default function CertificateScreen({
               setCertNo(t);
               setSubmittedSuccess(false);
             }}
-            placeholder="Certificate no."
+            placeholder="e.g. ATVSTP-2026-0457"
             placeholderTextColor="#9aa79e"
           />
         </View>
 
-        {/* Expiry Date Input Field */}
         <View style={s.fieldGroup}>
           <Text style={s.fieldLabel}>Expiry date</Text>
           <TextInput
             style={s.input}
             value={expiryDate}
             onChangeText={(t) => {
-              setExpiryDate(t);
+              setExpiryDate(formatDateInput(t));
               setSubmittedSuccess(false);
+              setErrorMessage("");
             }}
-            placeholder="Expiry date (e.g. 31 Dec 2027)"
+            placeholder="DD/MM/YYYY (e.g. 31/12/2027)"
             placeholderTextColor="#9aa79e"
+            keyboardType="number-pad"
+            maxLength={10}
           />
         </View>
 
+        {!!errorMessage && (
+          <Text style={s.errorText}>{errorMessage}</Text>
+        )}
+
         <View style={s.spacer} />
 
-        {/* Success Card (Shown upon submit) */}
         {submittedSuccess && (
           <View style={s.successCard}>
             <View style={s.successCheckCircle}>
@@ -162,21 +275,22 @@ export default function CertificateScreen({
             <View style={s.successTextCol}>
               <Text style={s.successTitle}>Certificate submitted</Text>
               <Text style={s.successSubtitle}>
-                Your food safety certificate is under verification.
+                Your food safety certificate image has been uploaded.
               </Text>
             </View>
           </View>
         )}
 
-        {/* Bottom Submit CTA */}
         <Pressable
-          onPress={handleSubmit}
+          onPress={() => void handleSubmit()}
           disabled={submitting}
-          style={s.submitButton}
+          style={[s.submitButton, submitting && s.submitButtonDisabled]}
         >
-          <Text style={s.submitButtonText}>
-            {submitting ? "Submitting…" : "Submit"}
-          </Text>
+          {submitting ? (
+            <ActivityIndicator color="#ffffff" />
+          ) : (
+            <Text style={s.submitButtonText}>Submit</Text>
+          )}
         </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -194,7 +308,6 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
-    borderBottomWidth: 0,
   },
   roundButton: {
     width: 38,
@@ -206,6 +319,10 @@ const s = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: "#ffffff",
   },
+  headerSpacer: {
+    width: 38,
+    height: 38,
+  },
   backIcon: {
     fontSize: fontSizes.header,
     color: colors.ink,
@@ -215,12 +332,6 @@ const s = StyleSheet.create({
     fontSize: fontSizes.subtitle,
     fontWeight: "600",
     color: colors.ink,
-  },
-  moreIcon: {
-    fontSize: fontSizes.title,
-    color: colors.ink,
-    fontWeight: "700",
-    marginTop: -4,
   },
   content: {
     paddingHorizontal: 16,
@@ -233,21 +344,19 @@ const s = StyleSheet.create({
     borderColor: "#c4d8cc",
     borderRadius: 16,
     backgroundColor: "#ffffff",
-    paddingVertical: 28,
+    minHeight: 150,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  previewImage: {
+    width: "100%",
+    height: 200,
   },
   uploadIconWrap: {
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 6,
-  },
-  uploadTrayLine: {
-    width: 20,
-    height: 2,
-    backgroundColor: colors.ink,
-    marginTop: 2,
-    borderRadius: 1,
+    marginBottom: 4,
   },
   uploadTitle: {
     fontSize: fontSizes.bodyMedium,
@@ -270,9 +379,11 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
     marginTop: 14,
   },
   fileName: {
+    flex: 1,
     fontSize: fontSizes.bodySmall,
     fontWeight: "600",
     color: colors.ink,
@@ -306,8 +417,13 @@ const s = StyleSheet.create({
     fontSize: fontSizes.bodyMedium,
     color: colors.ink,
   },
+  errorText: {
+    marginTop: 12,
+    fontSize: fontSizes.caption,
+    color: "#b42318",
+  },
   spacer: {
-    height: 36,
+    height: 28,
   },
   successCard: {
     backgroundColor: "#ffffff",
@@ -347,6 +463,9 @@ const s = StyleSheet.create({
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
+  },
+  submitButtonDisabled: {
+    opacity: 0.7,
   },
   submitButtonText: {
     fontSize: fontSizes.bodyLarge,

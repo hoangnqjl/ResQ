@@ -75,6 +75,8 @@ export default function DropAlertCenterScreen({ userId, onBack, onCreateAlert }:
   const [global, setGlobal] = useState<GlobalDropAlertSettings>({
     instantPush: true,
     vibrateEmergencyDrops: true,
+    freeAlerts: true,
+    quietHours: false,
   });
   const [alerts, setAlerts] = useState<DropAlert[]>([]);
   const [searchAlerts, setSearchAlerts] = useState<SearchDropAlert[]>([]);

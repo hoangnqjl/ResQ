@@ -23,38 +23,48 @@ export type AuthUser = {
   full_name: string;
   email: string;
   phone?: string | null;
+  address?: string | null;
   role: "buyer" | "seller" | "admin";
   is_incognito: boolean;
   dietary_preferences: string[];
   allergies: string[];
 };
 
+function Brand() {
+  return (
+    <View style={s.brand}>
+      <View>
+        <Text style={s.brandName}>ResQ</Text>
+        <Text style={s.brandTagline}>Good food. Less waste.</Text>
+      </View>
+      <Image source={RESQ_LOGO} style={s.brandLogo} resizeMode="contain" />
+    </View>
+  );
+}
+
 function AuthHeader({ title, onBack }: { title: string; onBack: () => void }) {
   return (
-    <View style={s.header}>
-      <Pressable onPress={onBack} style={s.backBtn} accessibilityLabel="Back">
+    <View style={s.forgotHeader}>
+      <Pressable onPress={onBack} style={s.forgotBack} accessibilityLabel="Back">
         <Text style={s.backIcon}>‹</Text>
       </Pressable>
-      <Text style={s.headerTitle}>{title}</Text>
+      <Text style={s.forgotHeaderTitle}>{title}</Text>
       <View style={{ width: 38 }} />
     </View>
   );
 }
 
 export function LoginScreen({
-  onBack,
   onSuccess,
   onGoSignUp,
   onGoForgot,
 }: {
-  onBack: () => void;
   onSuccess: (user: AuthUser, token: string) => Promise<void> | void;
   onGoSignUp: () => void;
   onGoForgot: () => void;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -74,18 +84,18 @@ export function LoginScreen({
       });
       await onSuccess(result.user, result.token);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to sign in. Please try again.");
+      const message = e instanceof Error ? e.message : "";
+      setError(/invalid email or password/i.test(message) ? "Incorrect email or password. Please try again." : message || "Unable to sign in. Please try again.");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <AuthHeader title="Sign In" onBack={onBack} />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <View style={s.brandBlock}>
-          <Image source={RESQ_LOGO} style={s.logo} resizeMode="contain" />
+    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}>
+        <Brand />
+        <View style={s.intro}>
           <Text style={s.title}>Welcome back</Text>
           <Text style={s.subtitle}>Sign in to rescue fresh meals and manage your orders.</Text>
         </View>
@@ -99,7 +109,6 @@ export function LoginScreen({
 
         <Text style={s.label}>Email</Text>
         <View style={s.inputWrap}>
-          <Ionicons name="mail-outline" size={18} color={colors.muted} />
           <TextInput
             value={email}
             onChangeText={setEmail}
@@ -113,18 +122,14 @@ export function LoginScreen({
 
         <Text style={s.label}>Password</Text>
         <View style={s.inputWrap}>
-          <Ionicons name="lock-closed-outline" size={18} color={colors.muted} />
           <TextInput
             value={password}
             onChangeText={setPassword}
             placeholder="Enter your password"
             placeholderTextColor={colors.muted}
-            secureTextEntry={!showPassword}
+            secureTextEntry
             style={s.input}
           />
-          <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={8}>
-            <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={18} color={colors.muted} />
-          </Pressable>
         </View>
 
         <Pressable onPress={onGoForgot} style={s.forgotRow}>
@@ -147,7 +152,6 @@ export function LoginScreen({
 }
 
 export function SignUpScreen({
-  onBack,
   onSuccess,
   onGoLogin,
 }: {
@@ -159,7 +163,6 @@ export function SignUpScreen({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"buyer" | "seller">("buyer");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -181,7 +184,7 @@ export function SignUpScreen({
           email: cleanEmail,
           phone: phone.trim() || undefined,
           password,
-          role,
+          role: "buyer",
         }),
       });
       await onSuccess(result.user, result.token);
@@ -193,13 +196,12 @@ export function SignUpScreen({
   };
 
   return (
-    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <AuthHeader title="Create Account" onBack={onBack} />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <View style={s.brandBlock}>
-          <Image source={RESQ_LOGO} style={s.logo} resizeMode="contain" />
-          <Text style={s.title}>Join ResQ Food</Text>
-          <Text style={s.subtitle}>Save good meals, protect your privacy, and cut food waste.</Text>
+    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}>
+        <Brand />
+        <View style={s.intro}>
+          <Text style={s.title}>Create your account</Text>
+          <Text style={s.subtitle}>Join ResQ and give good food a second chance.</Text>
         </View>
 
         {error ? (
@@ -209,39 +211,23 @@ export function SignUpScreen({
           </View>
         ) : null}
 
-        <Text style={s.label}>Account type</Text>
-        <View style={s.roleRow}>
-          <Pressable onPress={() => setRole("buyer")} style={[s.roleChip, role === "buyer" && s.roleChipActive]}>
-            <Ionicons name="person-outline" size={16} color={role === "buyer" ? colors.white : colors.ink} />
-            <Text style={[s.roleChipText, role === "buyer" && s.roleChipTextActive]}>Buyer</Text>
-          </Pressable>
-          <Pressable onPress={() => setRole("seller")} style={[s.roleChip, role === "seller" && s.roleChipActive]}>
-            <Ionicons name="storefront-outline" size={16} color={role === "seller" ? colors.white : colors.ink} />
-            <Text style={[s.roleChipText, role === "seller" && s.roleChipTextActive]}>Seller / Store</Text>
-          </Pressable>
-        </View>
-
         <Text style={s.label}>Full name</Text>
         <View style={s.inputWrap}>
-          <Ionicons name="person-outline" size={18} color={colors.muted} />
           <TextInput value={fullName} onChangeText={setFullName} placeholder="Nguyen Van A" placeholderTextColor={colors.muted} style={s.input} />
         </View>
 
         <Text style={s.label}>Email</Text>
         <View style={s.inputWrap}>
-          <Ionicons name="mail-outline" size={18} color={colors.muted} />
           <TextInput value={email} onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={colors.muted} autoCapitalize="none" keyboardType="email-address" style={s.input} />
         </View>
 
         <Text style={s.label}>Phone (optional)</Text>
         <View style={s.inputWrap}>
-          <Ionicons name="call-outline" size={18} color={colors.muted} />
           <TextInput value={phone} onChangeText={setPhone} placeholder="+84 90 123 4567" placeholderTextColor={colors.muted} keyboardType="phone-pad" style={s.input} />
         </View>
 
         <Text style={s.label}>Password</Text>
         <View style={s.inputWrap}>
-          <Ionicons name="lock-closed-outline" size={18} color={colors.muted} />
           <TextInput value={password} onChangeText={setPassword} placeholder="At least 6 characters" placeholderTextColor={colors.muted} secureTextEntry style={s.input} />
         </View>
 
@@ -332,9 +318,9 @@ export function ForgotPasswordScreen({
   };
 
   return (
-    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : "height"}>
       <AuthHeader title="Forgot Password" onBack={onBack} />
-      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}>
         <View style={s.brandBlock}>
           <Image source={RESQ_LOGO} style={s.logo} resizeMode="contain" />
           <Text style={s.title}>{step === "request" ? "Reset your password" : "Enter reset code"}</Text>
@@ -408,50 +394,35 @@ export function ForgotPasswordScreen({
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.white },
-  header: {
-    height: 56,
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-    backgroundColor: colors.white,
-  },
-  backBtn: {
-    height: 38,
-    width: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    borderColor: colors.line,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+  forgotHeader: { height: 56, paddingHorizontal: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: 1, borderBottomColor: colors.line },
+  forgotBack: { height: 38, width: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.line, justifyContent: "center", alignItems: "center" },
   backIcon: { fontSize: 24, color: colors.ink, marginTop: -3 },
-  headerTitle: { color: colors.ink, fontSize: fontSizes.bodyLarge, fontWeight: "800", flex: 1, textAlign: "center" },
-  content: { paddingHorizontal: 22, paddingTop: 24, paddingBottom: 40 },
-  brandBlock: { alignItems: "center", marginBottom: 20 },
-  logo: { width: 72, height: 72, marginBottom: 12, borderRadius: 16 },
-  title: { color: colors.ink, fontSize: fontSizes.header, fontWeight: "800", textAlign: "center" },
-  subtitle: { color: colors.muted, fontSize: fontSizes.bodySmall, textAlign: "center", marginTop: 6, lineHeight: 20, maxWidth: 300 },
+  forgotHeaderTitle: { color: colors.ink, fontSize: fontSizes.bodyLarge, fontWeight: "800", flex: 1, textAlign: "center" },
+  content: { paddingHorizontal: 20, paddingTop: 48, paddingBottom: 36 },
+  brand: { minHeight: 58, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 42 },
+  brandName: { color: colors.primary, fontSize: 25, fontWeight: "800" },
+  brandTagline: { color: colors.muted, fontSize: 13, marginTop: 4 },
+  brandLogo: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.pale },
+  intro: { alignItems: "flex-start", marginBottom: 36 },
+  title: { color: colors.ink, fontSize: 23, fontWeight: "700" },
+  subtitle: { color: colors.muted, fontSize: 14, marginTop: 5, lineHeight: 20 },
   errorBox: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#fdecec", borderRadius: 12, padding: 12, marginBottom: 12 },
   errorText: { color: colors.danger, fontSize: fontSizes.caption, flex: 1 },
   infoBox: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.pale, borderRadius: 12, padding: 12, marginBottom: 12 },
   infoText: { color: colors.primary, fontSize: fontSizes.caption, flex: 1, fontWeight: "600" },
-  label: { color: colors.ink, fontSize: fontSizes.bodySmall, fontWeight: "700", marginBottom: 6, marginTop: 12 },
+  label: { color: colors.ink, fontSize: 13, fontWeight: "600", marginBottom: 8, marginTop: 10 },
   inputWrap: {
-    minHeight: 48,
+    minHeight: 50,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 16,
-    paddingHorizontal: 14,
+    borderRadius: 13,
+    paddingHorizontal: 15,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 0,
     backgroundColor: colors.white,
   },
-  input: { flex: 1, color: colors.ink, fontSize: fontSizes.body, paddingVertical: 10 },
+  input: { flex: 1, color: colors.ink, fontSize: 14, paddingVertical: 11 },
   roleRow: { flexDirection: "row", gap: 10 },
   roleChip: {
     flex: 1,
@@ -468,7 +439,7 @@ const s = StyleSheet.create({
   roleChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   roleChipText: { color: colors.ink, fontSize: fontSizes.bodySmall, fontWeight: "600" },
   roleChipTextActive: { color: colors.white },
-  forgotRow: { alignItems: "flex-end", marginTop: 10 },
+  forgotRow: { alignItems: "flex-end", marginTop: 8 },
   primaryBtn: {
     minHeight: 50,
     borderRadius: 25,
@@ -478,7 +449,7 @@ const s = StyleSheet.create({
     marginTop: 22,
   },
   primaryBtnText: { color: colors.white, fontSize: fontSizes.body, fontWeight: "700" },
-  footerRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: 18 },
+  footerRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: 24 },
   footerMuted: { color: colors.muted, fontSize: fontSizes.bodySmall },
   linkText: { color: colors.primary, fontSize: fontSizes.bodySmall, fontWeight: "700" },
 });

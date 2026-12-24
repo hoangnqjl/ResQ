@@ -1,4 +1,4 @@
-import React, { createContext, forwardRef, useContext, useMemo, useRef, useState } from "react";
+import React, { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, type ViewProps } from "react-native";
 import { WebView } from "react-native-webview";
 
@@ -13,6 +13,7 @@ export type MapViewProps = ViewProps & {
   initialRegion?: Region;
   region?: Region;
   showsUserLocation?: boolean;
+  userLocation?: { latitude: number; longitude: number };
   showsMyLocationButton?: boolean;
   scrollEnabled?: boolean;
   zoomEnabled?: boolean;
@@ -67,14 +68,15 @@ export const Marker: React.FC<MapMarkerProps> = ({ children, onPress, coordinate
 
   const x = ((coordinate.longitude - minLng) / (maxLng - minLng)) * width;
   const y = ((maxLat - coordinate.latitude) / (maxLat - minLat)) * height;
+  if (x < -60 || x > width + 60 || y < -70 || y > height + 70) return null;
 
   return (
     <View
       style={[
         styles.marker,
         {
-          left: Math.max(16, Math.min(width - 50, x)),
-          top: Math.max(20, Math.min(height - 60, y)),
+          left: x - 29,
+          top: y - 64,
         },
       ]}
       onTouchEnd={onPress}
@@ -130,6 +132,8 @@ export const RealMapView = forwardRef<any, MapViewProps>(
       children,
       initialRegion,
       region,
+      showsUserLocation = false,
+      userLocation,
       scrollEnabled = true,
       zoomEnabled = true,
       onLayout,
@@ -139,11 +143,29 @@ export const RealMapView = forwardRef<any, MapViewProps>(
   ) => {
     const webViewRef = useRef<any>(null);
     const mapRegion = region ?? initialRegion ?? DEFAULT_REGION;
+    const [visibleRegion, setVisibleRegion] = useState(mapRegion);
     const [size, setSize] = useState({ width: 414, height: 850 });
+
+    useEffect(() => {
+      setVisibleRegion(mapRegion);
+    }, [mapRegion.latitude, mapRegion.longitude, mapRegion.latitudeDelta, mapRegion.longitudeDelta]);
+
+    useImperativeHandle(ref, () => ({
+      animateToRegion: (nextRegion: Region, duration = 500) => {
+        const zoom = Math.max(3, Math.min(19, Math.round(Math.log2(360 / Math.max(nextRegion.longitudeDelta, 0.005)) - 1)));
+        webViewRef.current?.injectJavaScript(
+          `window.resqMap && window.resqMap.setView([${nextRegion.latitude}, ${nextRegion.longitude}], ${zoom}, { animate: true, duration: ${Math.max(0, duration) / 1000} }); true;`
+        );
+      },
+    }), []);
 
     const htmlContent = useMemo(() => {
       const lat = mapRegion.latitude;
       const lng = mapRegion.longitude;
+      const zoom = Math.max(3, Math.min(19, Math.round(Math.log2(360 / Math.max(mapRegion.longitudeDelta, 0.005)) - 1)));
+      const location = showsUserLocation && userLocation
+        ? JSON.stringify([userLocation.latitude, userLocation.longitude])
+        : "null";
       return `<!DOCTYPE html>
 <html>
 <head>
@@ -165,31 +187,56 @@ export const RealMapView = forwardRef<any, MapViewProps>(
       dragging: ${scrollEnabled},
       touchZoom: ${zoomEnabled},
       scrollWheelZoom: ${zoomEnabled}
-    }).setView([${lat}, ${lng}], 15);
+    }).setView([${lat}, ${lng}], ${zoom});
+    window.resqMap = map;
 
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap'
     }).addTo(map);
 
-    L.circle([${lat}, ${lng}], {
-      color: '#176b49',
-      fillColor: '#2b9d6a',
-      fillOpacity: 0.15,
-      radius: 600
-    }).addTo(map);
+    var userLocation = ${location};
+    if (userLocation) {
+      L.circle([userLocation[0], userLocation[1]], {
+        color: '#176b49',
+        fillColor: '#2b9d6a',
+        fillOpacity: 0.12,
+        weight: 1,
+        radius: 80
+      }).addTo(map);
+      L.circleMarker(userLocation, {
+        radius: 8,
+        color: '#ffffff',
+        weight: 3,
+        fillColor: '#176b49',
+        fillOpacity: 1
+      }).addTo(map);
+    }
 
-    L.circleMarker([${lat}, ${lng}], {
-      radius: 7,
-      color: '#ffffff',
-      weight: 2,
-      fillColor: '#176b49',
-      fillOpacity: 1
-    }).addTo(map);
+    function sendVisibleRegion() {
+      var bounds = map.getBounds();
+      var center = map.getCenter();
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        type: 'region',
+        region: {
+          latitude: center.lat,
+          longitude: center.lng,
+          latitudeDelta: bounds.getNorth() - bounds.getSouth(),
+          longitudeDelta: bounds.getEast() - bounds.getWest()
+        }
+      }));
+    }
+
+    var regionTimer;
+    map.on('move zoom', function() {
+      clearTimeout(regionTimer);
+      regionTimer = setTimeout(sendVisibleRegion, 70);
+    });
+    map.whenReady(sendVisibleRegion);
   </script>
 </body>
 </html>`;
-    }, [mapRegion.latitude, mapRegion.longitude, scrollEnabled, zoomEnabled]);
+    }, [mapRegion.latitude, mapRegion.longitude, mapRegion.latitudeDelta, mapRegion.longitudeDelta, scrollEnabled, zoomEnabled, showsUserLocation, userLocation?.latitude, userLocation?.longitude]);
 
     return (
       <View
@@ -208,13 +255,31 @@ export const RealMapView = forwardRef<any, MapViewProps>(
           ref={webViewRef}
           originWhitelist={["*"]}
           source={{ html: htmlContent }}
+          onMessage={(event) => {
+            try {
+              const message = JSON.parse(event.nativeEvent.data) as { type?: string; region?: Region };
+              const nextRegion = message.region;
+              if (
+                message.type === "region" &&
+                nextRegion &&
+                Number.isFinite(nextRegion.latitude) &&
+                Number.isFinite(nextRegion.longitude) &&
+                Number.isFinite(nextRegion.latitudeDelta) &&
+                Number.isFinite(nextRegion.longitudeDelta)
+              ) {
+                setVisibleRegion(nextRegion);
+              }
+            } catch {
+              // Ignore malformed messages from the embedded map.
+            }
+          }}
           style={StyleSheet.absoluteFill}
           scrollEnabled={false}
           javaScriptEnabled={true}
           domStorageEnabled={true}
         />
         <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-          <MapContext.Provider value={{ region: mapRegion, ...size }}>
+          <MapContext.Provider value={{ region: visibleRegion, ...size }}>
             {children}
           </MapContext.Provider>
         </View>

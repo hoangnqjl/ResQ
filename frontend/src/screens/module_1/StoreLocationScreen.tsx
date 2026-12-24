@@ -1,42 +1,127 @@
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import * as Location from "expo-location";
 import RealMapView, { Marker } from "../../components/RealMapView";
 import {
+  ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fontSizes } from "../../theme";
+import { requestJson } from "../../api";
 
-type Props = {
-  storeName?: string;
-  storeAddress?: string;
-  onBack: () => void;
-  onConfirm?: () => Promise<void> | void;
-  onEditAddress?: () => void;
+type Store = {
+  id: string;
+  name: string;
+  address: string;
+  latitude: number | string | null;
+  longitude: number | string | null;
+  safety_certificate_url?: string | null;
 };
 
-export default function StoreLocationScreen({
-  storeName = "The Corner Kitchen",
-  storeAddress = "Tổ 1, Phường Ngũ Hành Sơn, Đà Nẵng",
-  onBack,
-  onConfirm,
-  onEditAddress,
-}: Props) {
+type Props = {
+  userId: string;
+  onBack: () => void;
+};
+
+const mapDelta = 0.008;
+
+export default function StoreLocationScreen({ userId, onBack }: Props) {
+  const [store, setStore] = useState<Store | null>(null);
+  const [address, setAddress] = useState("");
+  const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [locationError, setLocationError] = useState("");
+  const [locating, setLocating] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const mapRef = useRef<any>(null);
+
+  const loadStore = async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const result = await requestJson<{ items: Store[] }>(
+        `/api/shops?ownerId=${encodeURIComponent(userId)}`,
+      );
+      const savedStore = result.items[0];
+      if (!savedStore) throw new Error("No store profile was found for this account.");
+      setStore(savedStore);
+      setAddress(savedStore.address);
+      setCoordinates(
+        savedStore.latitude != null && savedStore.longitude != null
+          ? { latitude: Number(savedStore.latitude), longitude: Number(savedStore.longitude) }
+          : null,
+      );
+      setConfirmed(savedStore.latitude != null && savedStore.longitude != null);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Could not load store location.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadStore();
+  }, [userId]);
+
+  const mapRegion = useMemo(() => ({
+    latitude: coordinates?.latitude ?? 15.9748,
+    longitude: coordinates?.longitude ?? 108.25,
+    latitudeDelta: mapDelta,
+    longitudeDelta: mapDelta,
+  }), [coordinates]);
+
+  const locateStore = async () => {
+    setLocating(true);
+    setLocationError("");
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") {
+        throw new Error("Location permission is required to use this phone's current position.");
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      setCoordinates(point);
+      setConfirmed(false);
+      const [place] = await Location.reverseGeocodeAsync(point);
+      if (place) {
+        const parts = [place.name, place.street, place.district, place.city, place.region]
+          .filter((part, index, values): part is string => Boolean(part) && values.indexOf(part) === index);
+        if (parts.length) setAddress(parts.join(", "));
+      }
+    } catch (error) {
+      setLocationError(error instanceof Error ? error.message : "Could not read the phone's location.");
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const handleConfirm = async () => {
-    if (confirming) return;
+    if (confirming || !store || !coordinates || !address.trim()) return;
     setConfirming(true);
+    setLocationError("");
     try {
-      await onConfirm?.();
+      await requestJson(`/api/shops/${encodeURIComponent(store.id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: store.name,
+          address: address.trim(),
+          latitude: coordinates.latitude,
+          longitude: coordinates.longitude,
+        }),
+      });
+      setStore({ ...store, address: address.trim(), ...coordinates });
       setConfirmed(true);
-    } catch {
-      // Keep on screen if error
+      Alert.alert("Location saved", "The store address and coordinates were saved to your account.");
+    } catch (error) {
+      setLocationError(error instanceof Error ? error.message : "Could not save this store location.");
     } finally {
       setConfirming(false);
     }
@@ -60,34 +145,32 @@ export default function StoreLocationScreen({
           contentContainerStyle={s.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Map Preview Card */}
+          {loading ? <ActivityIndicator color={colors.primary} /> : null}
+          {!!loadError && (
+            <View style={s.errorBox}>
+              <Text style={s.errorText}>{loadError}</Text>
+              <Pressable onPress={() => void loadStore()}><Text style={s.retryText}>Try again</Text></Pressable>
+            </View>
+          )}
+          {!loading && !loadError && store ? <>
           <View style={s.mapCard}>
             <RealMapView
-              ref={mapRef}
+              key={`${mapRegion.latitude},${mapRegion.longitude}`}
               style={StyleSheet.absoluteFill}
-              initialRegion={{
-                latitude: 15.9688,
-                longitude: 108.2580,
-                latitudeDelta: 0.008,
-                longitudeDelta: 0.008,
-              }}
+              initialRegion={mapRegion}
               showsCompass={false}
             >
-              <Marker
-                coordinate={{ latitude: 15.9688, longitude: 108.2580 }}
-                title={storeName}
-                description={storeAddress}
-              >
+              {coordinates ? <Marker coordinate={coordinates} title={store.name} description={address}>
                 <View style={{ alignItems: "center" }}>
                   <View style={s.calloutBubble}>
-                    <Text style={s.calloutText}>{storeName}</Text>
+                    <Text style={s.calloutText}>{store.name}</Text>
                   </View>
                   <View style={s.radiusCircle}>
                     <Ionicons name="location" size={34} color={colors.deepGreen} />
                     <View style={s.pinBaseDot} />
                   </View>
                 </View>
-              </Marker>
+              </Marker> : null}
             </RealMapView>
 
             {/* 100m Map Scale */}
@@ -99,27 +182,20 @@ export default function StoreLocationScreen({
             {/* Locate Me Button */}
             <Pressable
               style={s.locateButton}
-              onPress={() => {
-                mapRef.current?.animateToRegion?.({
-                  latitude: 15.9688,
-                  longitude: 108.2580,
-                  latitudeDelta: 0.008,
-                  longitudeDelta: 0.008,
-                }, 400);
-              }}
+              disabled={locating}
+              onPress={() => void locateStore()}
+              accessibilityLabel="Use phone's current location"
             >
-              <Ionicons name="locate-outline" size={19} color={colors.ink} />
+              {locating ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="locate-outline" size={19} color={colors.ink} />}
             </Pressable>
           </View>
 
           {/* Address Bar Card */}
           <View style={s.addressCard}>
             <Ionicons name="location-outline" size={18} color={colors.primary} />
-            <Text style={s.addressText}>{storeAddress}</Text>
-            <Pressable onPress={onEditAddress} hitSlop={8}>
-              <Ionicons name="pencil-outline" size={16} color="#55655b" />
-            </Pressable>
+            <TextInput value={address} onChangeText={(value) => { setAddress(value); setConfirmed(false); }} placeholder="Store address" style={s.addressText} />
           </View>
+          {!!locationError && <Text style={s.errorText}>{locationError}</Text>}
 
           {/* Trusted Seller badge Card */}
           <View style={s.badgeCard}>
@@ -134,18 +210,22 @@ export default function StoreLocationScreen({
 
             {/* Checklist item 1: Certificate uploaded */}
             <View style={s.statusRow}>
-              <View style={s.checkedCircle}>
-                <Ionicons name="checkmark" size={13} color="#ffffff" />
+              <View style={store.safety_certificate_url ? s.checkedCircle : s.pendingCircle}>
+                <Ionicons name={store.safety_certificate_url ? "checkmark" : "time-outline"} size={13} color={store.safety_certificate_url ? "#ffffff" : "#d97706"} />
               </View>
-              <Text style={s.statusTextDark}>Certificate uploaded</Text>
+              <Text style={store.safety_certificate_url ? s.statusTextDark : s.statusTextOrange}>
+                {store.safety_certificate_url ? "Certificate uploaded" : "Certificate not uploaded"}
+              </Text>
             </View>
 
             {/* Checklist item 2: Location confirmed */}
             <View style={s.statusRow}>
-              <View style={s.checkedCircle}>
-                <Ionicons name="checkmark" size={13} color="#ffffff" />
+              <View style={coordinates && confirmed ? s.checkedCircle : s.pendingCircle}>
+                <Ionicons name={coordinates && confirmed ? "checkmark" : "time-outline"} size={13} color={coordinates && confirmed ? "#ffffff" : "#d97706"} />
               </View>
-              <Text style={s.statusTextDark}>Location confirmed</Text>
+              <Text style={coordinates && confirmed ? s.statusTextDark : s.statusTextOrange}>
+                {coordinates && confirmed ? "Location confirmed" : "Location not confirmed"}
+              </Text>
             </View>
 
             {/* Checklist item 3: Review in progress */}
@@ -156,17 +236,18 @@ export default function StoreLocationScreen({
               <Text style={s.statusTextOrange}>Review in progress</Text>
             </View>
           </View>
+          </> : null}
         </ScrollView>
 
         {/* Bottom Section: Confirm CTA */}
         <View style={s.bottomSection}>
           <Pressable
             onPress={handleConfirm}
-            disabled={confirming}
-            style={s.confirmButton}
+            disabled={confirming || loading || !store || !coordinates || !address.trim()}
+            style={[s.confirmButton, (confirming || loading || !store || !coordinates || !address.trim()) && { opacity: 0.55 }]}
           >
             <Text style={s.confirmButtonText}>
-              {confirming ? "Confirming…" : "Confirm"}
+              {confirming ? "Saving…" : "Save location"}
             </Text>
           </Pressable>
         </View>
@@ -362,7 +443,11 @@ const s = StyleSheet.create({
     fontWeight: "600",
     color: colors.ink,
     marginHorizontal: 10,
+    paddingVertical: 0,
   },
+  errorBox: { alignItems: "center", paddingVertical: 20, gap: 8 },
+  errorText: { color: colors.danger, fontSize: fontSizes.caption, textAlign: "center" },
+  retryText: { color: colors.primary, fontSize: fontSizes.caption, fontWeight: "700" },
   badgeCard: {
     backgroundColor: "#ffffff",
     borderRadius: 18,

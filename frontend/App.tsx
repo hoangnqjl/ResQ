@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -22,7 +22,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { AppDrawer } from "./src/components/AppDrawer";
 import { FallbackPhoto } from "./src/components/FallbackPhoto";
 import { foodPhoto } from "./src/data/designPhotos";
-import { imageUrl } from "./src/services/communityApi";
+import { imageUrl, reserveCommunityFood } from "./src/services/communityApi";
 import { API_URL, requestJson } from "./src/api";
 import { colors, fontSizes } from "./src/theme";
 import { ScreenTransition } from "./src/components/ScreenTransition";
@@ -44,6 +44,7 @@ import StoreLocationScreen from "./src/screens/module_1/StoreLocationScreen";
 import {
   BuyerSetupScreen,
   FoodPreferencesScreen,
+  IntroScreen,
   SellerSetupScreen,
   ShopSetupScreen,
   WelcomeScreen,
@@ -72,6 +73,7 @@ import SharingStationMapScreen from "./src/screens/module_2/SharingStationMapScr
 import BudgetMysteryBagsScreen from "./src/screens/module_2/BudgetMysteryBagsScreen";
 import MysteryBagGuideScreen from "./src/screens/module_2/MysteryBagGuideScreen";
 import RescueHotspotsScreen from "./src/screens/module_2/RescueHotspotsScreen";
+import FoodChatScreen from "./src/screens/module_2/FoodChatScreen";
 
 // Module 3 (US-C1 -> C3)
 import FoodSafetyCountdownScreen from "./src/screens/module_3/FoodSafetyCountdownScreen";
@@ -136,7 +138,48 @@ export type Profile = {
   allergies: string[];
 };
 
+function isAuthUser(value: unknown): value is AuthUser {
+  if (!value || typeof value !== "object") return false;
+  const user = value as Record<string, unknown>;
+  return typeof user.id === "string" &&
+    typeof user.full_name === "string" &&
+    typeof user.email === "string" &&
+    ["buyer", "seller", "admin"].includes(String(user.role)) &&
+    typeof user.is_incognito === "boolean" &&
+    Array.isArray(user.dietary_preferences) &&
+    Array.isArray(user.allergies);
+}
+
+function toProfile(user: AuthUser): Profile {
+  return {
+    ...user,
+    phone: user.phone ?? undefined,
+    address: user.address ?? undefined,
+  };
+}
+
+type BuyerProfileSummary = {
+  mealsRescued: number;
+  reviewsCount: number;
+  trustScore: string;
+  rescuedPhotos: string[];
+};
+
+type SellerProfilePreview = {
+  shop_id: string;
+  name: string;
+  address: string;
+  verified: boolean | number;
+  safety_certificate_url?: string | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  meals_rescued: number | string;
+  recovered_revenue: number | string;
+  image_url?: string | null;
+};
+
 export type Page =
+  | "intro"
   | "welcome"
   | "login"
   | "signup"
@@ -146,6 +189,7 @@ export type Page =
   | "sellerGuide"
   | "shopSetup"
   | "home"
+  | "foodChat"
   | "explore"
   | "maps"
   | "saved"
@@ -217,18 +261,6 @@ export type Page =
   | "sellerScan"
   | "trustComplaints";
 
-const blankProfile = (id: string): Profile => ({
-  id,
-  full_name: "Nguyen Capybaras",
-  email: "quynh23@email.com",
-  phone: "",
-  address: "Tổ 1, Phường Ngũ Hành Sơn, Đà Nẵng",
-  role: "buyer",
-  is_incognito: false,
-  dietary_preferences: ["Non-vegetarian"],
-  allergies: ["Milk", "Seafood"],
-});
-
 // ==========================================
 // MAIN CLIENT APPLICATION
 // ==========================================
@@ -237,9 +269,16 @@ function ClientApp() {
   const [ready, setReady] = useState(false);
   const [userId, setUserId] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [buyerProfileSummary, setBuyerProfileSummary] = useState<BuyerProfileSummary>({
+    mealsRescued: 0,
+    reviewsCount: 0,
+    trustScore: "—",
+    rescuedPhotos: [],
+  });
+  const [sellerProfilePreview, setSellerProfilePreview] = useState<SellerProfilePreview | null>(null);
 
   // Navigation State
-  const [page, setPage] = useState<Page>("welcome");
+  const [page, setPage] = useState<Page>("intro");
   const [activeTab, setActiveTab] = useState("Home");
   const [history, setHistory] = useState<{ page: Page; tab?: string }[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -267,38 +306,75 @@ function ClientApp() {
     let mounted = true;
 
     void (async () => {
-      let id = await AsyncStorage.getItem("resq.user-id");
-      if (!id) {
-        id = Crypto.randomUUID();
-        await AsyncStorage.setItem("resq.user-id", id);
-      }
-
-      if (!mounted) return;
-      setUserId(id);
-
-      let current: Profile;
-      try {
-        current = await requestJson<Profile>(`/api/users/${id}`);
-      } catch {
+      const entries = await AsyncStorage.multiGet([
+        "resq.user-id",
+        "resq.auth-token",
+        "resq.profile",
+        "resq.onboarding-complete",
+        "resq.intro-seen",
+      ]);
+      const values = new Map(entries);
+      const savedUserId = values.get("resq.user-id") ?? null;
+      const savedToken = values.get("resq.auth-token") ?? null;
+      const savedOnboarding = values.get("resq.onboarding-complete") === "true";
+      const introSeen = values.get("resq.intro-seen") === "true";
+      const cachedValue = values.get("resq.profile") ?? null;
+      let cachedProfile: Profile | null = null;
+      if (cachedValue) {
         try {
-          current = await requestJson<Profile>("/api/users", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(blankProfile(id)),
-          });
+          const parsed: unknown = JSON.parse(cachedValue);
+          if (isAuthUser(parsed)) cachedProfile = toProfile(parsed);
         } catch {
-          current = blankProfile(id);
+          await AsyncStorage.removeItem("resq.profile");
         }
       }
 
       if (!mounted) return;
-      setProfile(current);
-
-      const done = await AsyncStorage.getItem("resq.onboarding-complete");
-      if (!mounted) return;
-
-      setPage(done === "true" ? "home" : "welcome");
       setActiveTab("Home");
+
+      if (!savedUserId || !savedToken) {
+        await AsyncStorage.multiRemove(["resq.auth-token", "resq.user-id", "resq.profile", "resq.onboarding-complete"]);
+        setUserId("");
+        setProfile(null);
+        setPage(introSeen ? "login" : "intro");
+        setReady(true);
+        return;
+      }
+
+      setUserId(savedUserId);
+      try {
+        const remoteUser = await requestJson<AuthUser>(`/api/users/${encodeURIComponent(savedUserId)}`);
+        if (!mounted) return;
+        if (remoteUser.id !== savedUserId) throw new Error("Saved account does not match the loaded profile.");
+        const restoredProfile = toProfile(remoteUser);
+        await AsyncStorage.setItem("resq.profile", JSON.stringify(restoredProfile));
+        setProfile(restoredProfile);
+        setPage(savedOnboarding ? (restoredProfile.role === "seller" ? "sellerDashboard" : "home") : "welcome");
+        setHistory([]);
+        setError("");
+        void requestJson<BuyerProfileSummary>(`/api/users/${encodeURIComponent(savedUserId)}/profile-summary`)
+          .then((summary) => {
+            if (mounted) setBuyerProfileSummary({
+              ...summary,
+              rescuedPhotos: summary.rescuedPhotos.map((photo) => photo.startsWith("http") ? photo : `${API_URL}${photo.startsWith("/") ? "" : "/"}${photo}`),
+            });
+          })
+          .catch(() => {
+            if (mounted) setBuyerProfileSummary({ mealsRescued: 0, reviewsCount: 0, trustScore: "—", rescuedPhotos: [] });
+          });
+      } catch (reason) {
+        if (!mounted) return;
+        if (cachedProfile?.id === savedUserId) {
+          setProfile(cachedProfile);
+          setPage(savedOnboarding ? (cachedProfile.role === "seller" ? "sellerDashboard" : "home") : "welcome");
+          setBanner("Using saved profile. Reconnect to sync your account.");
+        } else {
+          setUserId("");
+          setProfile(null);
+          setPage(introSeen ? "login" : "intro");
+          setBanner(reason instanceof Error ? `Could not restore saved account: ${reason.message}` : "Could not restore saved account. Please sign in again.");
+        }
+      }
       setReady(true);
     })().catch((reason) => {
       if (!mounted) return;
@@ -325,6 +401,15 @@ function ClientApp() {
     return () => { current = false; };
   }, [selectedFood?.id]);
 
+  useEffect(() => {
+    if (page !== "sellerProfile" || !userId) return;
+    let current = true;
+    void requestJson<SellerProfilePreview>(`/api/seller/${encodeURIComponent(userId)}/profile-preview`)
+      .then((summary) => { if (current) setSellerProfilePreview(summary); })
+      .catch(() => { if (current) setSellerProfilePreview(null); });
+    return () => { current = false; };
+  }, [page, userId]);
+
   // ==========================================
   // NAVIGATION HELPERS
   // ==========================================
@@ -340,7 +425,12 @@ function ClientApp() {
   const goBack = () => {
     setHistory((prev) => {
       if (prev.length === 0) {
-        setPage("home");
+        if (profile) {
+          setActiveTab("Home");
+          setPage(profile.role === "seller" ? "sellerDashboard" : "home");
+        } else {
+          setPage("login");
+        }
         return [];
       }
       const nextHistory = [...prev];
@@ -362,9 +452,11 @@ function ClientApp() {
         body: JSON.stringify({ ...profile, ...changes }),
       });
       setProfile(result);
+      await AsyncStorage.setItem("resq.profile", JSON.stringify(result));
     } catch {
-      // Fallback offline mock update
-      setProfile((prev) => (prev ? { ...prev, ...changes } : prev));
+      const savedProfile = { ...profile, ...changes };
+      setProfile(savedProfile);
+      await AsyncStorage.setItem("resq.profile", JSON.stringify(savedProfile));
     }
   };
 
@@ -527,19 +619,14 @@ function ClientApp() {
   const logout = async () => {
     await AsyncStorage.multiRemove([
       "resq.user-id",
+      "resq.auth-token",
+      "resq.profile",
       "resq.onboarding-complete",
     ]);
-    const id = Crypto.randomUUID();
-    await AsyncStorage.setItem("resq.user-id", id);
-    const guest = await requestJson<Profile>("/api/users", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(blankProfile(id)),
-    });
-    setProfile(guest);
-    setUserId(id);
+    setProfile(null);
+    setUserId("");
     setHistory([]);
-    setPage("welcome");
+    setPage("login");
     setDrawerOpen(false);
     setActiveTab("Home");
     setBanner("");
@@ -559,7 +646,7 @@ function ClientApp() {
     );
   }
 
-  if (!profile) {
+  if (!profile && !["intro", "login", "signup", "forgotPassword"].includes(page)) {
     return (
       <View style={s.center}>
         <Text style={s.errorTitle}>ResQ server unavailable</Text>
@@ -589,37 +676,63 @@ function ClientApp() {
           </BlurSurface>
         )}
 
+        <View style={s.blurTarget}>
         <ScreenTransition key={page}>
 
         
         {/* ===================================== */}
         {/* ONBOARDING & SETUP SCREENS            */}
         {/* ===================================== */}
+        {page === "intro" && <IntroScreen onContinue={() => { void AsyncStorage.setItem("resq.intro-seen", "true"); setPage("login"); }} />}
+
         {page === "welcome" && (
           <WelcomeScreen
-            onChoose={(role) => {
+            onChoose={async (role) => {
+              if (userId && profile) {
+                const updated = { ...profile, role };
+                try {
+                  const saved = await requestJson<Profile>(`/api/users/${userId}`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(updated),
+                  });
+                  setProfile({ ...updated, ...saved });
+                } catch {
+                  setProfile(updated);
+                }
+              }
               if (role === "buyer") {
                 navigateTo("buyerGuide");
               } else {
                 navigateTo("sellerGuide");
               }
             }}
-            onLogin={() => navigateTo("login")}
-            onSignUp={() => navigateTo("signup")}
           />
         )}
 
         {page === "login" && (
           <LoginScreen
-            onBack={() => goBack()}
             onGoSignUp={() => navigateTo("signup")}
             onGoForgot={() => navigateTo("forgotPassword")}
             onSuccess={async (user: AuthUser, token: string) => {
-              await AsyncStorage.setItem("resq.user-id", user.id);
-              await AsyncStorage.setItem("resq.auth-token", token);
+              const savedProfile = toProfile(user);
+              await AsyncStorage.multiSet([
+                ["resq.user-id", user.id],
+                ["resq.auth-token", token],
+                ["resq.profile", JSON.stringify(savedProfile)],
+              ]);
               await AsyncStorage.setItem("resq.onboarding-complete", "true");
               setUserId(user.id);
-              setProfile({ ...user, phone: user.phone ?? undefined });
+              setProfile(savedProfile);
+              try {
+                const summary = await requestJson<BuyerProfileSummary>(`/api/users/${user.id}/profile-summary`);
+                setBuyerProfileSummary({
+                  ...summary,
+                  rescuedPhotos: summary.rescuedPhotos.map((photo) => photo.startsWith("http") ? photo : `${API_URL}${photo.startsWith("/") ? "" : "/"}${photo}`),
+                });
+              } catch {
+                setBuyerProfileSummary({ mealsRescued: 0, reviewsCount: 0, trustScore: "—", rescuedPhotos: [] });
+              }
               setHistory([]);
               setActiveTab("Home");
               setPage(user.role === "seller" ? "sellerDashboard" : "home");
@@ -633,15 +746,20 @@ function ClientApp() {
             onBack={() => goBack()}
             onGoLogin={() => navigateTo("login")}
             onSuccess={async (user: AuthUser, token: string) => {
-              await AsyncStorage.setItem("resq.user-id", user.id);
-              await AsyncStorage.setItem("resq.auth-token", token);
-              await AsyncStorage.setItem("resq.onboarding-complete", "true");
+              const savedProfile = toProfile(user);
+              await AsyncStorage.multiSet([
+                ["resq.user-id", user.id],
+                ["resq.auth-token", token],
+                ["resq.profile", JSON.stringify(savedProfile)],
+              ]);
+              await AsyncStorage.removeItem("resq.onboarding-complete");
               setUserId(user.id);
-              setProfile({ ...user, phone: user.phone ?? undefined });
+              setProfile(savedProfile);
+              setBuyerProfileSummary({ mealsRescued: 0, reviewsCount: 0, trustScore: "—", rescuedPhotos: [] });
               setHistory([]);
               setActiveTab("Home");
-              setPage(user.role === "seller" ? "shopSetup" : "foodPreferences");
-              setBanner(`Account created! Welcome, ${user.full_name}.`);
+              setPage("welcome");
+              setBanner("");
             }}
           />
         )}
@@ -697,6 +815,11 @@ function ClientApp() {
           <BuyerProfileScreen
             userName={profile.full_name}
             phone={profile.phone}
+            address={profile.address}
+            mealsRescued={buyerProfileSummary.mealsRescued}
+            reviewsCount={buyerProfileSummary.reviewsCount}
+            trustScore={buyerProfileSummary.trustScore}
+            rescuedPhotos={buyerProfileSummary.rescuedPhotos}
             isIncognito={profile.is_incognito}
             onBack={() => goBack()}
             onOpenMenu={() => setDrawerOpen(true)}
@@ -725,10 +848,18 @@ function ClientApp() {
 
         {page === "sellerProfile" && (
           <SellerProfileScreen
+            storeName={sellerProfilePreview?.name}
+            storeAddress={sellerProfilePreview?.address}
+            mealsRescued={Number(sellerProfilePreview?.meals_rescued ?? 0)}
+            recoveredRevenue={Number(sellerProfilePreview?.recovered_revenue ?? 0)}
+            verified={Boolean(sellerProfilePreview?.verified)}
+            certificateUploaded={Boolean(sellerProfilePreview?.safety_certificate_url)}
+            locationConfirmed={sellerProfilePreview?.latitude != null && sellerProfilePreview?.longitude != null}
+            imageUrl={imageUrl(sellerProfilePreview?.image_url)}
             onBack={() => goBack()}
             onEditStore={() => navigateTo("storeLocation")}
             onItemPress={(item) => {
-              if (item === "certificate") navigateTo("certificate");
+              if (item === "safety_cert") navigateTo("certificate");
               else if (item === "location") navigateTo("storeLocation");
             }}
           />
@@ -779,7 +910,11 @@ function ClientApp() {
         )}
 
         {page === "notificationRadius" && (
-          <NotificationRadiusScreen onBack={() => goBack()} onSave={() => goBack()} />
+          <NotificationRadiusScreen
+            userId={userId}
+            address={profile?.address}
+            onBack={() => goBack()}
+          />
         )}
 
         {page === "editProfile" && (
@@ -794,11 +929,25 @@ function ClientApp() {
         )}
 
         {page === "certificate" && (
-          <CertificateScreen onBack={() => goBack()} onSubmit={() => goBack()} />
+          <CertificateScreen
+            onBack={() => goBack()}
+            onSubmit={async ({ url }) => {
+              await requestJson(`/api/seller/${encodeURIComponent(userId)}/certificate`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ certificateUrl: url }),
+              });
+              setSellerProfilePreview((prev) =>
+                prev ? { ...prev, safety_certificate_url: url } : prev
+              );
+              setBanner("Certificate image uploaded.");
+              goBack();
+            }}
+          />
         )}
 
         {page === "storeLocation" && (
-          <StoreLocationScreen onBack={() => goBack()} />
+          <StoreLocationScreen userId={userId} onBack={() => goBack()} />
         )}
 
         {/* ===================================== */}
@@ -814,6 +963,18 @@ function ClientApp() {
             onOpenMenu={() => setDrawerOpen(true)}
             onOpenAlerts={() => navigateTo("myDropAlert")}
             onTabChange={(tab) => handleNavigate(tab.toLowerCase())}
+            onOpenFood={(food) => {
+              setSelectedFood(food);
+              navigateTo("foodDetail");
+            }}
+            onOpenChat={() => navigateTo("foodChat")}
+          />
+        )}
+
+        {page === "foodChat" && (
+          <FoodChatScreen
+            userId={userId}
+            onBack={() => goBack()}
             onOpenFood={(food) => {
               setSelectedFood(food);
               navigateTo("foodDetail");
@@ -865,7 +1026,11 @@ function ClientApp() {
           <ConfirmOrderDetailsScreen
             food={selectedSafetyFood ?? selectedFood}
             onBack={() => goBack()}
-            onOrderNow={() => navigateTo("transactionCompleted")}
+            onOrderNow={async () => {
+              if (!userId) throw new Error("Please sign in before placing an order.");
+              await reserveCommunityFood(selectedFood.id, userId);
+              navigateTo("transactionCompleted");
+            }}
             onDeposit={() => navigateTo("confirmDeposit")}
           />
         )}
@@ -1154,8 +1319,9 @@ function ClientApp() {
         {/* ===================================== */}
 
         </ScreenTransition>
+        </View>
 
-        <AppDrawer
+        {profile && <AppDrawer
           visible={drawerOpen}
           name={profile.full_name}
           role={profile.role}
@@ -1166,7 +1332,7 @@ function ClientApp() {
           onOpenSettings={() => navigateTo("accountSettings")}
           onSellerDashboard={() => void openSellerDashboard()}
           onLogout={() => void logout()}
-        />
+        />}
       </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -1465,7 +1631,7 @@ function OrdersView({
                       {row.shop_name || "Partner Store"}
                     </Text>
                     <Text style={{ fontSize: 14, fontWeight: "800", color: colors.primary }}>
-                      {Number(row.total_amount ?? Number(row.unit_price || 0) * Number(row.quantity || 1)).toLocaleString("vi-VN")}đ
+                      {Number(row.total_amount ?? Number(row.unit_price || 0) * Number(row.quantity || 1)).toLocaleString("vi-VN")}₫
                     </Text>
                   </View>
                 </View>
@@ -1814,9 +1980,9 @@ function HelpCenterView({
         </View>
 
         <View style={s.faqItem}>
-          <Text style={s.faqQ}>What is 0đ Sharing Corner?</Text>
+          <Text style={s.faqQ}>What is 0₫ Sharing Corner?</Text>
           <Text style={s.faqA}>
-            It is a community donation initiative where certified stores share fresh excess portions at 0đ for anyone who needs them.
+            It is a community donation initiative where certified stores share fresh excess portions at 0₫ for anyone who needs them.
           </Text>
         </View>
       </ScrollView>
@@ -1853,6 +2019,9 @@ const s = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.white,
+  },
+  blurTarget: {
+    flex: 1,
   },
   center: {
     flex: 1,
@@ -2378,3 +2547,4 @@ const s = StyleSheet.create({
     lineHeight: 17,
   },
 });
+

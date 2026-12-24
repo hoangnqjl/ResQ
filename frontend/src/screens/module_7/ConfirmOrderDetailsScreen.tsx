@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { FallbackPhoto } from "../../components/FallbackPhoto";
 import { foodPhoto } from "../../data/designPhotos";
@@ -8,7 +9,7 @@ import type { CommunityFood } from "../../services/communityApi";
 type Props = {
   food: CommunityFood;
   onBack: () => void;
-  onOrderNow: () => void;
+  onOrderNow: () => Promise<void>;
   onDeposit: () => void;
 };
 
@@ -16,6 +17,20 @@ const money = (value: number) => `$${(value / 28000).toFixed(2)}`;
 
 export default function ConfirmOrderDetailsScreen({ food, onBack, onOrderNow, onDeposit }: Props) {
   const price = Number(food.current_price ?? 0);
+  const [placingOrder, setPlacingOrder] = useState(false);
+
+  const placeOrder = async () => {
+    if (placingOrder) return;
+    setPlacingOrder(true);
+    try {
+      await onOrderNow();
+    } catch (reason) {
+      Alert.alert("Unable to place order", reason instanceof Error ? reason.message : "Please try again.");
+    } finally {
+      setPlacingOrder(false);
+    }
+  };
+
   return (
     <View style={s.root}>
       <View style={s.header}>
@@ -52,7 +67,9 @@ export default function ConfirmOrderDetailsScreen({ food, onBack, onOrderNow, on
       </ScrollView>
       <View style={s.footer}>
         <Pressable style={s.primaryButton} onPress={onDeposit}><Text style={s.primaryButtonText}>Deposit</Text></Pressable>
-        <Pressable style={s.secondaryButton} onPress={onOrderNow}><Text style={s.secondaryButtonText}>Order Now</Text></Pressable>
+        <Pressable style={s.secondaryButton} onPress={placeOrder} disabled={placingOrder}>
+          {placingOrder ? <ActivityIndicator color={s.ink.color} /> : <Text style={s.secondaryButtonText}>Order Now</Text>}
+        </Pressable>
       </View>
     </View>
   );

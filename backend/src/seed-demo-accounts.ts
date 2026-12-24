@@ -16,9 +16,10 @@ async function main() {
     const users = [
       {
         id: "11111111-1111-4111-8111-111111111101",
-        full_name: "Minh Anh Nguyen",
+        full_name: "Nguyễn Quang Hoàng",
         email: "buyer@resq.vn",
-        phone: "0905111222",
+        phone: null,
+        address: "Hai Chau, Da Nang",
         role: "buyer",
       },
       {
@@ -26,6 +27,7 @@ async function main() {
         full_name: "Corner Kitchen Owner",
         email: "seller@resq.vn",
         phone: "0905333444",
+        address: "88 Nguyen Hue, Hai Chau, Da Nang",
         role: "seller",
       },
       {
@@ -33,16 +35,17 @@ async function main() {
         full_name: "Green Bowl Manager",
         email: "greenbowl@resq.vn",
         phone: "0905555666",
+        address: "45 Le Van Hien, Ngu Hanh Son, Da Nang",
         role: "seller",
       },
     ];
 
     for (const u of users) {
       await conn.query(
-        `INSERT INTO users (id, full_name, email, phone, role, is_incognito, dietary_preferences, allergies)
-         VALUES (?, ?, ?, ?, ?, FALSE, '[]', '[]')
-         ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = VALUES(role)`,
-        [u.id, u.full_name, u.email, u.phone, u.role],
+        `INSERT INTO users (id, full_name, email, phone, address, role, is_incognito, dietary_preferences, allergies)
+         VALUES (?, ?, ?, ?, ?, ?, FALSE, '[]', '[]')
+         ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), address = VALUES(address), role = VALUES(role)`,
+        [u.id, u.full_name, u.email, u.phone, u.address, u.role],
       );
       await conn.query(
         `INSERT INTO user_auth (user_id, email, password_hash)
@@ -175,8 +178,46 @@ async function main() {
       );
     }
 
+    const demoBuyerId = "11111111-1111-4111-8111-111111111101";
+    const sampleOrders = [
+      { suffix: "401", foodId: foods[0].id, shopId: foods[0].shop_id, quantity: 1, amount: 35000, daysAgo: 9 },
+      { suffix: "402", foodId: foods[1].id, shopId: foods[1].shop_id, quantity: 2, amount: 40000, daysAgo: 6 },
+      { suffix: "403", foodId: foods[2].id, shopId: foods[2].shop_id, quantity: 1, amount: 45000, daysAgo: 3 },
+      { suffix: "404", foodId: foods[4].id, shopId: foods[4].shop_id, quantity: 1, amount: 29000, daysAgo: 1 },
+    ];
+    for (const sample of sampleOrders) {
+      const reservationId = `55555555-5555-4555-8555-555555555${sample.suffix}`;
+      const orderId = `66666666-6666-4666-8666-666666666${sample.suffix}`;
+      await conn.query(
+        `INSERT INTO reservations (id, food_item_id, buyer_id, quantity, status, hold_expires_at, deposit_amount)
+         VALUES (?, ?, ?, ?, 'picked_up', DATE_SUB(NOW(), INTERVAL 1 DAY), 0)
+         ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), status = 'picked_up'`,
+        [reservationId, sample.foodId, demoBuyerId, sample.quantity],
+      );
+      await conn.query(
+        `INSERT INTO orders (id, reservation_id, buyer_id, shop_id, total_amount, payment_status, pickup_qr_token, status)
+         VALUES (?, ?, ?, ?, ?, 'paid', ?, 'completed')
+         ON DUPLICATE KEY UPDATE total_amount = VALUES(total_amount), status = 'completed', payment_status = 'paid'`,
+        [orderId, reservationId, demoBuyerId, sample.shopId, sample.amount, `RESQ-DEMO-${sample.suffix}`],
+      );
+      if (sample.suffix !== "404") {
+        await conn.query(
+          `INSERT INTO reviews (id, order_id, author_id, shop_id, rating, comment)
+           VALUES (?, ?, ?, ?, 5, ?)
+           ON DUPLICATE KEY UPDATE rating = 5, comment = VALUES(comment)`,
+          [
+            `77777777-7777-4777-8777-777777777${sample.suffix}`,
+            orderId,
+            demoBuyerId,
+            sample.shopId,
+            ["Fresh and delicious!", "Great value and friendly pickup.", "Loved this meal—will order again."][Number(sample.suffix) - 401],
+          ],
+        );
+      }
+    }
+
     await conn.commit();
-    console.log("Seeded 3 users, 2 shops, and 5 real food items into MySQL.");
+    console.log("Seeded demo users, shops, 5 food items, and a buyer profile with completed pickups and reviews.");
   } catch (err) {
     await conn.rollback();
     throw err;

@@ -39,7 +39,7 @@ export default function SellerDashboardScreen({ userId, onBack, onPostSurplus, o
   const storeFoods = useMemo(() => foods.filter((food) => food.shop_id === shopId), [foods, shopId]);
   const storeOrders = useMemo(() => orders.filter((order) => order.shop_id === shopId), [orders, shopId]);
   const activeFoods = storeFoods.filter((food) => Number(food.quantity_available) > 0);
-  const pending = storeOrders.filter((order) => ["pending", "confirmed", "reserved", "deposit_paid"].includes((order.order_status || order.status || "").toLowerCase()));
+  const pending = storeOrders.filter((order) => ["awaiting_pickup", "ready", "pending", "confirmed", "reserved", "deposit_paid"].includes((order.order_status || order.status || "").toLowerCase()));
   const cancelled = storeOrders.filter((order) => (order.order_status || order.status || "").toLowerCase().includes("cancel"));
   const completed = storeOrders.filter((order) => ["completed", "picked_up"].includes((order.order_status || order.status || "").toLowerCase()));
   const rescued = completed.reduce((sum, order) => sum + Number(order.quantity || 1), 0);

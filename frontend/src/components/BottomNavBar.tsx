@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fontSizes } from "../theme";
-import { BlurSurface } from "./BlurSurface";
+import { BlurSurface, type BlurTarget } from "./BlurSurface";
 import { AnimatedPressable } from "./Motion";
 
 export const BOTTOM_TABS = [
@@ -27,6 +27,7 @@ type Props = {
   onTabChange: (tab: string) => void;
   floating?: boolean;
   bottomInset?: number;
+  blurTarget?: BlurTarget;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -35,6 +36,7 @@ export function BottomNavBar({
   onTabChange,
   floating = false,
   bottomInset = 0,
+  blurTarget = null,
   style,
 }: Props) {
   const containerStyle: StyleProp<ViewStyle> = [
@@ -46,7 +48,7 @@ export function BottomNavBar({
   ];
 
   return (
-    <BlurSurface intensity={20} style={containerStyle}>
+    <BlurSurface intensity={24} blurTarget={blurTarget} style={containerStyle}>
       {BOTTOM_TABS.map(([label, icon]) => {
         const isActive = activeTab === label;
         return (

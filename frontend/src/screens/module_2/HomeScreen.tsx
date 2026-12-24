@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -14,6 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { API_URL } from "../../api";
 import { colors, fontSizes } from "../../theme";
 import { BottomNavBar } from "../../components/BottomNavBar";
+import { BlurContentTarget } from "../../components/BlurSurface";
 import { FallbackPhoto } from "../../components/FallbackPhoto";
 import { foodPhoto } from "../../data/designPhotos";
 import { imageUrl } from "../../services/communityApi";
@@ -32,6 +33,7 @@ type Props = {
   onOpenAlerts: () => void;
   onTabChange: (tab: string) => void;
   onOpenFood: (food: Food) => void;
+  onOpenChat: () => void;
 };
 
 
@@ -53,7 +55,9 @@ export default function HomeScreen({
   onOpenAlerts,
   onTabChange,
   onOpenFood,
+  onOpenChat,
 }: Props) {
+  const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const [foods, setFoods] = useState<Food[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -213,6 +217,7 @@ export default function HomeScreen({
 
   return (
     <View style={s.root}>
+      <BlurContentTarget targetRef={blurTargetRef} style={{ flex: 1 }}>
       {/* Top navigation */}
       <View style={s.topBar}>
         <Pressable
@@ -451,9 +456,13 @@ export default function HomeScreen({
           </>
         )}
       </ScrollView>
+      </BlurContentTarget>
 
       {/* Bottom tab navigation */}
-      <BottomNavBar activeTab={activeTab} onTabChange={onTabChange} />
+      <BottomNavBar activeTab={activeTab} onTabChange={onTabChange} floating blurTarget={blurTargetRef} />
+      <Pressable onPress={onOpenChat} style={s.chatFab} accessibilityLabel="Mở trợ lý món ăn">
+        <Ionicons name="chatbubbles-outline" size={27} color={colors.white} />
+      </Pressable>
 
       {/* Filter modal */}
       <Modal
@@ -526,6 +535,23 @@ const s = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: colors.white,
+  },
+  chatFab: {
+    position: "absolute",
+    right: 23,
+    bottom: 82,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#153b2a",
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 5,
+    zIndex: 20,
   },
 
   topBar: {

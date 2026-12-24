@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import * as Location from "expo-location";
 import RealMapView, { Marker, Circle } from "../../components/RealMapView";
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,47 +11,113 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fontSizes } from "../../theme";
+import { getGlobalDropAlertSettings, getNotificationPreferences, saveNotificationSettings } from "../../services/communityApi";
 
 type Props = {
+  userId: string;
   initialRadius?: 1 | 2 | 3;
   initialFreeAlerts?: boolean;
   initialQuietHours?: boolean;
-  address?: string;
+  address?: string | null;
   onBack: () => void;
-  onSave?: (data: {
-    radius: 1 | 2 | 3;
-    freeAlerts: boolean;
-    quietHours: boolean;
-  }) => Promise<void> | void;
 };
 
 export default function NotificationRadiusScreen({
+  userId,
   initialRadius = 3,
   initialFreeAlerts = true,
   initialQuietHours = false,
-  address = "Tổ 1, Phường Ngũ Hành Sơn, Đà Nẵng",
+  address,
   onBack,
-  onSave,
 }: Props) {
   const [radius, setRadius] = useState<1 | 2 | 3>(initialRadius);
   const [freeAlerts, setFreeAlerts] = useState(initialFreeAlerts);
   const [quietHours, setQuietHours] = useState(initialQuietHours);
-
+  const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [displayAddress, setDisplayAddress] = useState(address ?? "");
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
-  const handleSave = async () => {
-    if (saving) return;
-    setSaving(true);
+  const loadSettings = async () => {
+    setLoading(true);
+    setLoadError("");
     try {
-      await onSave?.({
+      const [preferences, alerts] = await Promise.all([
+        getNotificationPreferences(userId),
+        getGlobalDropAlertSettings(userId),
+      ]);
+      const storedRadius = Number(preferences.notification_radius_km);
+      setRadius(storedRadius === 1 || storedRadius === 2 || storedRadius === 3 ? storedRadius : 3);
+      setFreeAlerts(alerts.freeAlerts);
+      setQuietHours(alerts.quietHours);
+      setCoordinates(
+        typeof alerts.latitude === "number" && typeof alerts.longitude === "number"
+          ? { latitude: alerts.latitude, longitude: alerts.longitude }
+          : null,
+      );
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Could not load notification preferences.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadSettings();
+  }, [userId]);
+
+  const mapRegion = useMemo(() => ({
+    latitude: coordinates?.latitude ?? 15.9748,
+    longitude: coordinates?.longitude ?? 108.25,
+    latitudeDelta: 0.08,
+    longitudeDelta: 0.08,
+  }), [coordinates]);
+
+  const locateUser = async () => {
+    setLocating(true);
+    setLocationError("");
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") {
+        throw new Error("Location permission is required to set the alert radius.");
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const point = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      setCoordinates(point);
+      setSavedSuccess(false);
+      const [place] = await Location.reverseGeocodeAsync(point);
+      if (place) {
+        const parts = [place.name, place.street, place.district, place.city, place.region]
+          .filter((part, index, values): part is string => Boolean(part) && values.indexOf(part) === index);
+        if (parts.length) setDisplayAddress(parts.join(", "));
+      }
+    } catch (error) {
+      setLocationError(error instanceof Error ? error.message : "Could not read the phone's location.");
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (saving || loading || loadError) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await saveNotificationSettings(userId, {
         radius,
         freeAlerts,
         quietHours,
+        latitude: coordinates?.latitude ?? null,
+        longitude: coordinates?.longitude ?? null,
       });
       setSavedSuccess(true);
-    } catch {
-      // Keep on screen if error
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Could not save notification preferences.");
     } finally {
       setSaving(false);
     }
@@ -78,36 +146,44 @@ export default function NotificationRadiusScreen({
             {/* Map Area */}
             <View style={s.mapBackground}>
               <RealMapView
+                key={`${mapRegion.latitude},${mapRegion.longitude}`}
                 style={StyleSheet.absoluteFill}
-                initialRegion={{
-                  latitude: 15.9748,
-                  longitude: 108.2500,
-                  latitudeDelta: 0.08,
-                  longitudeDelta: 0.08,
-                }}
+                initialRegion={mapRegion}
                 showsCompass={false}
               >
-                <Marker coordinate={{ latitude: 15.9748, longitude: 108.2500 }}>
-                  <View style={{ alignItems: "center" }}>
-                    <Ionicons name="location" size={32} color={colors.deepGreen} />
-                    <View style={s.pinBaseDot} />
-                  </View>
-                </Marker>
-                <Circle
-                  center={{ latitude: 15.9748, longitude: 108.2500 }}
-                  radius={radius * 1000}
-                  fillColor="rgba(24, 69, 59, 0.16)"
-                  strokeColor="#18453B"
-                  strokeWidth={2}
-                />
+                {coordinates ? (
+                  <>
+                    <Marker coordinate={coordinates}>
+                      <View style={{ alignItems: "center" }}>
+                        <Ionicons name="location" size={32} color={colors.deepGreen} />
+                        <View style={s.pinBaseDot} />
+                      </View>
+                    </Marker>
+                    <Circle
+                      center={coordinates}
+                      radius={radius * 1000}
+                      fillColor="rgba(24, 69, 59, 0.16)"
+                      strokeColor="#18453B"
+                      strokeWidth={2}
+                    />
+                  </>
+                ) : null}
               </RealMapView>
 
-              {/* Floating Address Pill (Top-Left) */}
               <View style={s.addressPill} pointerEvents="none">
                 <Ionicons name="location-outline" size={13} color={colors.ink} />
-                <Text style={s.addressPillText}>{address}</Text>
+                <Text style={s.addressPillText}>{displayAddress || "Set current location"}</Text>
               </View>
+              <Pressable
+                style={s.locateButton}
+                onPress={() => void locateUser()}
+                disabled={locating}
+                accessibilityLabel="Use phone's current location"
+              >
+                {locating ? <ActivityIndicator size="small" color={colors.primary} /> : <Ionicons name="locate-outline" size={19} color={colors.ink} />}
+              </Pressable>
             </View>
+            {!!locationError && <Text style={s.errorText}>{locationError}</Text>}
 
             {/* Slider Section inside same Card */}
             <View style={s.sliderSection}>
@@ -284,6 +360,14 @@ export default function NotificationRadiusScreen({
 
         {/* Bottom Section: Changes saved Card & Save CTA */}
         <View style={s.bottomSection}>
+          {loading ? <ActivityIndicator color={colors.primary} /> : null}
+          {!!loadError && (
+            <View>
+              <Text style={s.errorText}>{loadError}</Text>
+              <Pressable onPress={() => void loadSettings()}><Text style={s.retryText}>Try again</Text></Pressable>
+            </View>
+          )}
+          {!!saveError && <Text style={s.errorText}>{saveError}</Text>}
           {savedSuccess && (
             <View style={s.successCard}>
               <View style={s.successCheckCircle}>
@@ -298,8 +382,8 @@ export default function NotificationRadiusScreen({
 
           <Pressable
             onPress={handleSave}
-            disabled={saving}
-            style={s.saveButton}
+            disabled={saving || loading || !!loadError}
+            style={[s.saveButton, (saving || loading || !!loadError) && { opacity: 0.55 }]}
           >
             <Text style={s.saveButtonText}>
               {saving ? "Saving…" : "Save"}
@@ -746,6 +830,19 @@ const s = StyleSheet.create({
   successSubtitle: {
     fontSize: fontSizes.caption,
     color: "#64756a",
+  },
+  errorText: {
+    color: colors.danger,
+    fontSize: fontSizes.caption,
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  retryText: {
+    color: colors.primary,
+    fontSize: fontSizes.caption,
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 8,
   },
   saveButton: {
     height: 52,

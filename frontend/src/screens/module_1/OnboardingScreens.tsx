@@ -1,8 +1,24 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect } from "react";
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fontSizes } from "../../theme";
 import { AddCustomAllergyModal } from "../../components/AddCustomAllergyModal";
+
+const RESQ_LOGO = require("../../../assets/design/resq-food-logo.png");
+
+export function IntroScreen({ onContinue }: { onContinue: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(onContinue, 1200);
+    return () => clearTimeout(timer);
+  }, [onContinue]);
+
+  return <View style={s.introPage}>
+    <Image source={RESQ_LOGO} style={s.introLogo} resizeMode="contain" />
+    <Text style={s.introName}>ResQ</Text>
+    <Text style={s.introTagline}>Good food. Less waste.</Text>
+  </View>;
+}
 
 const stepsBuyer = [
   ["1", "Make food fit your needs", "Set allergies and dietary preferences. Check labels, expiry and storage before ordering.", "shield-checkmark-outline"],
@@ -17,34 +33,21 @@ const stepsSeller = [
 
 export function WelcomeScreen({
   onChoose,
-  onLogin,
-  onSignUp,
 }: {
   onChoose: (role: "buyer" | "seller") => void;
-  onLogin?: () => void;
-  onSignUp?: () => void;
 }) {
   return <ScrollView contentContainerStyle={s.welcomePage}>
-    <View style={s.brand}><Text style={s.brandName}>ResQ</Text><Text style={s.brandTag}>FOOD RESCUE</Text></View>
+    <View style={s.brand}><View style={s.brandLockup}><Image source={RESQ_LOGO} style={s.brandIcon} resizeMode="contain" /><Text style={s.brandName}>ResQ</Text></View><Text style={s.brandTag}>FOOD RESCUE</Text></View>
     <View style={s.roleIllustration}>
       <Pressable onPress={() => onChoose("buyer")} style={s.buyerIllustration}><Ionicons name="leaf-outline" size={23} color={colors.ink} /><Text style={s.tileTitle}>Rescue a meal</Text></Pressable>
       <Pressable onPress={() => onChoose("seller")} style={s.sellerIllustration}><Ionicons name="storefront-outline" size={32} color={colors.ink} /><Text style={s.tileTitle}>Share surplus</Text></Pressable>
     </View>
-    <Text style={s.welcomeTitle}>Good food. Less waste.</Text>
-    <Text style={s.welcomeCopy}>Find affordable meals or give your surplus a second chance. Start with your role.</Text>
+    <Text style={s.welcomeEyebrow}>WELCOME, NEW USER</Text>
+    <Text style={s.welcomeTitle}>Welcome to ResQ</Text>
+    <Text style={s.welcomeCopy}>Good food. Less waste. Find affordable meals or give your surplus a second chance. Start with your role.</Text>
     <Text style={s.roleHeading}>How will you use ResQ?</Text>
     <Pressable style={s.roleCard} onPress={() => onChoose("buyer")}><View style={s.roleIcon}><Ionicons name="leaf-outline" size={22} color={colors.ink} /></View><View style={s.roleCopy}><Text style={s.roleTitle}>I am a buyer</Text><Text style={s.roleSub}>Find nearby meals and reserve your pickup</Text></View><Text style={s.chevron}>›</Text></Pressable>
     <Pressable style={s.roleCard} onPress={() => onChoose("seller")}><View style={s.roleIcon}><Ionicons name="storefront-outline" size={22} color={colors.ink} /></View><View style={s.roleCopy}><Text style={s.roleTitle}>I am a seller</Text><Text style={s.roleSub}>Share surplus and manage your store</Text></View><Text style={s.chevron}>›</Text></Pressable>
-    {onLogin && (
-      <Pressable onPress={onLogin} style={s.primary}>
-        <Text style={s.primaryText}>Sign In</Text>
-      </Pressable>
-    )}
-    {onSignUp && (
-      <Pressable onPress={onSignUp} style={s.textButton}>
-        <Text style={[s.textButtonText, { color: colors.primary, fontWeight: "700" }]}>Create an account</Text>
-      </Pressable>
-    )}
     <Text style={s.roleHint}>You can switch roles later in the menu.</Text>
     <Text style={s.terms}>Terms of service  ·  Privacy policy</Text>
   </ScrollView>;
@@ -158,15 +161,22 @@ export function ShopSetupScreen({ onBack, onSave, busy }: { onBack: () => void; 
 }
 
 const s = StyleSheet.create({
+  introPage: { flex: 1, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
+  introLogo: { width: 104, height: 104, borderRadius: 26 },
+  introName: { color: colors.ink, fontSize: 34, fontWeight: "800", marginTop: 14 },
+  introTagline: { color: colors.muted, fontSize: fontSizes.body, marginTop: 5 },
   welcomePage: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 28, backgroundColor: colors.white },
   brand: { height: 38, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  brandLockup: { flexDirection: "row", alignItems: "center", gap: 8 },
+  brandIcon: { width: 30, height: 30, borderRadius: 7 },
   brandName: { color: colors.ink, fontWeight: "700", fontSize: fontSizes.header },
   brandTag: { color: colors.muted, fontSize: fontSizes.micro, fontWeight: "500", letterSpacing: 0.8 },
   roleIllustration: { marginTop: 12, height: 230, backgroundColor: "#dfe6dc", borderRadius: 22, position: "relative", overflow: "hidden" },
   buyerIllustration: { position: "absolute", left: 24, bottom: 18, width: 135, height: 106, borderRadius: 16, borderWidth: 1, borderColor: "#bfcbbf", backgroundColor: "#e9f1e8", alignItems: "center", justifyContent: "center", gap: 5 },
   sellerIllustration: { position: "absolute", top: 44, right: 24, width: 150, height: 130, borderRadius: 16, borderWidth: 1, borderColor: "#bfc4be", backgroundColor: colors.white, alignItems: "center", justifyContent: "center", gap: 8 },
   tileTitle: { color: colors.ink, fontSize: fontSizes.caption, fontWeight: "600" },
-  welcomeTitle: { color: colors.ink, fontSize: fontSizes.headerLarge, fontWeight: "700", marginTop: 18, lineHeight: 32 },
+  welcomeEyebrow: { color: colors.primary, fontSize: fontSizes.caption, fontWeight: "700", letterSpacing: 1, marginTop: 16 },
+  welcomeTitle: { color: colors.ink, fontSize: fontSizes.headerLarge, fontWeight: "700", marginTop: 4, lineHeight: 32 },
   welcomeCopy: { color: colors.muted, fontSize: fontSizes.bodySmall, lineHeight: 19, marginTop: 4 },
   roleHeading: { color: colors.ink, fontSize: fontSizes.bodyLarge, fontWeight: "600", marginTop: 20, marginBottom: 8 },
   roleCard: { minHeight: 82, borderWidth: 1, borderColor: colors.line, borderRadius: 30, marginTop: 10, paddingHorizontal: 14, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 12 },

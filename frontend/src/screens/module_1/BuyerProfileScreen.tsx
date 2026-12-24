@@ -1,5 +1,6 @@
 import { BottomNavBar } from "../../components/BottomNavBar";
-import { useState } from "react";
+import { BlurContentTarget } from "../../components/BlurSurface";
+import { useRef, useState, type ComponentRef } from "react";
 import {
   Image,
   Modal,
@@ -56,6 +57,7 @@ export default function BuyerProfileScreen({
     title: "Link copied",
     sub: "Profile link has been copied to clipboard.",
   });
+  const blurTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const [showMenu, setShowMenu] = useState(false);
 
   const handleShare = () => {
@@ -89,6 +91,7 @@ export default function BuyerProfileScreen({
 
   return (
     <View style={s.root}>
+      <BlurContentTarget targetRef={blurTargetRef} style={{ flex: 1 }}>
       {/* Top Header */}
       <View style={s.header}>
         {onBack ? (
@@ -306,9 +309,11 @@ export default function BuyerProfileScreen({
         </View>
       )}
 
+      </BlurContentTarget>
+
       {/* Bottom Tab Bar */}
       {onTabChange && (
-        <BottomNavBar activeTab={activeTab} onTabChange={onTabChange} />
+        <BottomNavBar activeTab={activeTab} onTabChange={onTabChange} floating blurTarget={blurTargetRef} />
       )}
       {/* 3-Dot Dropdown Menu Modal */}
       {showMenu && (

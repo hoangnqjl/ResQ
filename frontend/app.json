@@ -21,7 +21,13 @@
       "supportsTablet": false
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow ResQ to use your current location for food alerts and store location."
+        }
+      ]
     ]
   }
 }

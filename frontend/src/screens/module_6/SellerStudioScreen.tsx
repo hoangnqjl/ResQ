@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { CommunityHeader, communityColors as c } from "../../components/CommunityLayout";
 import { getCommunityFoods, type CommunityFood } from "../../services/communityApi";
@@ -22,6 +22,9 @@ export default function SellerStudioScreen({ userId, onBack }: Props) {
   const [tiers, setTiers] = useState<PricingTier[]>([{ minutesBeforeClose: 120, discountPercent: 20 }, { minutesBeforeClose: 60, discountPercent: 40 }, { minutesBeforeClose: 30, discountPercent: 70 }]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<CommunityFood | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const load = async () => {
     setLoading(true);
@@ -90,23 +93,21 @@ export default function SellerStudioScreen({ userId, onBack }: Props) {
     } catch (error) { Alert.alert("Unable to update listing", error instanceof Error ? error.message : "Please try again."); }
   };
 
-  const deleteListing = (food: CommunityFood) => {
-    Alert.alert("Delete listing", `Remove "${food.name}" permanently from your store?`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            const response = await fetch(`${API_URL}/api/foods/${encodeURIComponent(food.id)}`, { method: "DELETE" });
-            if (!response.ok) throw new Error("Unable to delete listing.");
-            await load();
-          } catch (error) {
-            Alert.alert("Delete failed", error instanceof Error ? error.message : "Please try again.");
-          }
-        },
-      },
-    ]);
+  const deleteListing = async () => {
+    if (!deleteTarget || deleteBusy) return;
+    setDeleteBusy(true);
+    setDeleteError("");
+    try {
+      const response = await fetch(`${API_URL}/api/foods/${encodeURIComponent(deleteTarget.id)}?sellerId=${encodeURIComponent(userId)}`, { method: "DELETE" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to delete listing.");
+      setDeleteTarget(null);
+      await load();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Please try again.");
+    } finally {
+      setDeleteBusy(false);
+    }
   };
 
   return <View style={s.root}>
@@ -144,14 +145,30 @@ export default function SellerStudioScreen({ userId, onBack }: Props) {
         {loading ? <ActivityIndicator color={c.green} /> : activeItems.slice(0, 8).map((item) => <View key={item.id} style={s.listing}>
           <View style={s.flex}><Text style={s.listingName}>{item.name}</Text><Text style={s.muted}>{item.quantity_available} portions · {Number(item.current_price).toLocaleString("vi-VN")}₫</Text></View>
           {Number(item.current_price) > 0 ? <Pressable onPress={() => void applyEmergencyGift(item)} style={s.giftButton}><Text style={s.giftText}>Gift 0₫</Text></Pressable> : <Text style={s.tag}>FREE</Text>}
-          <Pressable onPress={() => deleteListing(item)} hitSlop={8} style={{ padding: 6 }} accessibilityLabel="Delete listing">
+          <Pressable onPress={() => { setDeleteError(""); setDeleteTarget(item); }} hitSlop={8} style={{ padding: 6 }} accessibilityLabel="Delete listing">
             <Ionicons name="trash-outline" size={18} color="#c53030" />
           </Pressable>
         </View>)}
         {!loading && !activeItems.length && <Text style={s.muted}>No active listings for this store yet.</Text>}
       </View>
     </ScrollView>
+    <Modal visible={Boolean(deleteTarget)} transparent animationType="fade" onRequestClose={() => { if (!deleteBusy) setDeleteTarget(null); }}>
+      <View style={s.modalOverlay}>
+        <View style={s.confirmCard}>
+          <View style={s.confirmIcon}><Ionicons name="trash-outline" size={22} color="#b42318" /></View>
+          <Text style={s.confirmTitle}>Delete listing?</Text>
+          <Text style={s.confirmCopy}>Remove “{deleteTarget?.name}” from your store?</Text>
+          {!!deleteError && <Text style={s.confirmError}>{deleteError}</Text>}
+          <View style={s.confirmActions}>
+            <Pressable disabled={deleteBusy} onPress={() => setDeleteTarget(null)} style={s.cancelDeleteButton}><Text style={s.cancelDeleteText}>Cancel</Text></Pressable>
+            <Pressable disabled={deleteBusy} onPress={() => void deleteListing()} style={[s.confirmDeleteButton, deleteBusy && s.disabled]}>
+              {deleteBusy ? <ActivityIndicator color={c.white} /> : <Text style={s.confirmDeleteText}>Delete</Text>}
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
   </View>;
 }
 
-const s = StyleSheet.create({ root: { flex: 1, backgroundColor: c.white }, content: { padding: 18, paddingBottom: 36, gap: 14 }, intro: { gap: 6, marginBottom: 3 }, eyebrow: { color: c.green, fontSize: 12, fontWeight: "800", letterSpacing: 1 }, title: { color: c.ink, fontSize: 23, fontWeight: "800" }, muted: { color: c.muted, fontSize: 12, lineHeight: 18 }, card: { borderWidth: 1, borderColor: c.line, borderRadius: 18, backgroundColor: c.white, padding: 16, gap: 11 }, cardTitle: { color: c.ink, fontSize: 15, fontWeight: "800" }, label: { color: c.ink, fontSize: 12, fontWeight: "700", marginTop: 2 }, pills: { flexDirection: "row", flexWrap: "wrap", gap: 7 }, pill: { borderWidth: 1, borderColor: c.line, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 7 }, pillActive: { borderColor: c.green, backgroundColor: c.pale }, pillText: { color: c.ink, fontSize: 12 }, pillTextActive: { color: c.green, fontWeight: "700" }, input: { borderWidth: 1, borderColor: c.line, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: c.ink, backgroundColor: "#fbfcfa" }, row: { flexDirection: "row", gap: 10, alignItems: "flex-end" }, rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, flex: { flex: 1 }, toggle: { flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 11, paddingHorizontal: 8, borderWidth: 1, borderColor: c.line, borderRadius: 12 }, toggleOn: { backgroundColor: c.pale }, notice: { flexDirection: "row", alignItems: "center", gap: 8, padding: 11, backgroundColor: "#f4f8f3", borderRadius: 12 }, primaryButton: { height: 46, backgroundColor: c.green, borderRadius: 23, alignItems: "center", justifyContent: "center", marginTop: 2 }, primaryText: { color: c.white, fontSize: 13, fontWeight: "700" }, disabled: { opacity: 0.45 }, tier: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 9, borderBottomWidth: 1, borderColor: c.line }, tierDiscount: { color: c.green, fontSize: 12, fontWeight: "700" }, caption: { color: c.muted, fontSize: 12 }, tag: { color: c.green, backgroundColor: c.pale, fontSize: 12, fontWeight: "800", paddingHorizontal: 9, paddingVertical: 5, borderRadius: 10, overflow: "hidden" }, listing: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7, borderBottomWidth: 1, borderColor: c.line }, listingName: { color: c.ink, fontSize: 13, fontWeight: "700" }, giftButton: { borderWidth: 1, borderColor: c.green, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14 }, giftText: { color: c.green, fontSize: 12, fontWeight: "700" }, outlineAction: { height: 42, borderRadius: 21, borderColor: c.green, borderWidth: 1, alignItems: "center", justifyContent: "center" }, outlineActionText: { color: c.green, fontSize: 12, fontWeight: "700" }, cutoffChoices: { flexDirection: "row", gap: 6 }, cutoffChoice: { borderWidth: 1, borderColor: c.line, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }, cutoffChoiceActive: { borderColor: c.green, backgroundColor: c.pale } });
+const s = StyleSheet.create({ root: { flex: 1, backgroundColor: c.white }, content: { padding: 18, paddingBottom: 36, gap: 14 }, intro: { gap: 6, marginBottom: 3 }, eyebrow: { color: c.green, fontSize: 12, fontWeight: "800", letterSpacing: 1 }, title: { color: c.ink, fontSize: 23, fontWeight: "800" }, muted: { color: c.muted, fontSize: 12, lineHeight: 18 }, card: { borderWidth: 1, borderColor: c.line, borderRadius: 18, backgroundColor: c.white, padding: 16, gap: 11 }, cardTitle: { color: c.ink, fontSize: 15, fontWeight: "800" }, label: { color: c.ink, fontSize: 12, fontWeight: "700", marginTop: 2 }, pills: { flexDirection: "row", flexWrap: "wrap", gap: 7 }, pill: { borderWidth: 1, borderColor: c.line, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 7 }, pillActive: { borderColor: c.green, backgroundColor: c.pale }, pillText: { color: c.ink, fontSize: 12 }, pillTextActive: { color: c.green, fontWeight: "700" }, input: { borderWidth: 1, borderColor: c.line, borderRadius: 11, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: c.ink, backgroundColor: "#fbfcfa" }, row: { flexDirection: "row", gap: 10, alignItems: "flex-end" }, rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, flex: { flex: 1 }, toggle: { flexDirection: "row", alignItems: "center", gap: 5, paddingVertical: 11, paddingHorizontal: 8, borderWidth: 1, borderColor: c.line, borderRadius: 12 }, toggleOn: { backgroundColor: c.pale }, notice: { flexDirection: "row", alignItems: "center", gap: 8, padding: 11, backgroundColor: "#f4f8f3", borderRadius: 12 }, primaryButton: { height: 46, backgroundColor: c.green, borderRadius: 23, alignItems: "center", justifyContent: "center", marginTop: 2 }, primaryText: { color: c.white, fontSize: 13, fontWeight: "700" }, disabled: { opacity: 0.45 }, tier: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 9, borderBottomWidth: 1, borderColor: c.line }, tierDiscount: { color: c.green, fontSize: 12, fontWeight: "700" }, caption: { color: c.muted, fontSize: 12 }, tag: { color: c.green, backgroundColor: c.pale, fontSize: 12, fontWeight: "800", paddingHorizontal: 9, paddingVertical: 5, borderRadius: 10, overflow: "hidden" }, listing: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7, borderBottomWidth: 1, borderColor: c.line }, listingName: { color: c.ink, fontSize: 13, fontWeight: "700" }, giftButton: { borderWidth: 1, borderColor: c.green, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14 }, giftText: { color: c.green, fontSize: 12, fontWeight: "700" }, outlineAction: { height: 42, borderRadius: 21, borderColor: c.green, borderWidth: 1, alignItems: "center", justifyContent: "center" }, outlineActionText: { color: c.green, fontSize: 12, fontWeight: "700" }, cutoffChoices: { flexDirection: "row", gap: 6 }, cutoffChoice: { borderWidth: 1, borderColor: c.line, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }, cutoffChoiceActive: { borderColor: c.green, backgroundColor: c.pale }, modalOverlay: { flex: 1, backgroundColor: "rgba(15, 35, 25, 0.42)", alignItems: "center", justifyContent: "center", padding: 24 }, confirmCard: { width: "100%", maxWidth: 360, padding: 22, borderRadius: 20, backgroundColor: c.white, gap: 12 }, confirmIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#fff0ee", alignItems: "center", justifyContent: "center" }, confirmTitle: { color: c.ink, fontSize: 18, fontWeight: "800" }, confirmCopy: { color: c.muted, fontSize: 14, lineHeight: 20 }, confirmError: { color: "#b42318", fontSize: 12 }, confirmActions: { flexDirection: "row", gap: 10, marginTop: 8 }, cancelDeleteButton: { flex: 1, minHeight: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line, alignItems: "center", justifyContent: "center" }, cancelDeleteText: { color: c.ink, fontSize: 13, fontWeight: "700" }, confirmDeleteButton: { flex: 1, minHeight: 44, borderRadius: 22, backgroundColor: "#b42318", alignItems: "center", justifyContent: "center" }, confirmDeleteText: { color: c.white, fontSize: 13, fontWeight: "700" } });
